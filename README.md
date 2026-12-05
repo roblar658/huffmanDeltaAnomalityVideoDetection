@@ -66,7 +66,7 @@ python3 benchmark.py
 
 ## Matematisk forklaring
 
-Kjerneideen bak prosjektet er **kompresjonsbasert anomalideteksjon**: når en videostrøm er rolig og forutsigbar, holder residualfordelingen mellom to påfølgende bilder seg skarp rundt null, slik at både **bitraten** og **endringene i Huffman-kodetabellen** ($\Delta L_t$) er små. Når det oppstår en brå visuell hendelse (som lynblink, nordlysutbrudd eller sceneskift), endrer den empiriske symbolfordelingen seg momentant — det gir målbare utslag i både **Shannon-entropi** $H(X_t)$, **tabell-delta** $D_t$, **antall endrede symboler** $|\Delta S_t|$ og **total pakkestørrelse** $W_t$.
+Kjerneideen bak prosjektet er **kompresjonsbasert anomalideteksjon**: når en videostrøm er rolig og forutsigbar, holder residualfordelingen mellom to påfølgende bilder seg skarp rundt null, slik at både **bitraten** og **endringene i Huffman-kodetabellen** ($\Delta L_t$) er små. Når det oppstår en brå visuell hendelse (som lynblink, nordlysutbrudd eller sceneskift), endrer den empiriske symbolfordelingen seg momentant — det gir målbare utslag i både **Shannon-entropi** $H(X_t)$, **tabell-delta** $D_t$, **antall endrede symboler** $\lvert\Delta S_t\rvert$ og **total pakkestørrelse** $W_t$.
 
 ### 1. End-to-end arkitektur
 
@@ -147,14 +147,14 @@ $$
 
 Heltallsvektene $w_t(s)$ som mates inn i Huffman-trebyggeren beregnes deretter stykkevis:
 
-$$
+```math
 w_t(s) =
 \begin{cases}
 \max(1, \mathrm{round}(\tilde{h}_t(s))), & \text{hvis } h_t(s) > 0 \\
 \mathrm{round}(0{,}25 \cdot \tilde{h}_t(s)), & \text{hvis } h_t(s) = 0 \text{ og } \mathrm{round}(0{,}25 \cdot \tilde{h}_t(s)) \ge 2 \\
 0, & \text{ellers}
 \end{cases}
-$$
+```
 
 - **Aktive symboler ($h_t(s) > 0$):** Garanteres $w_t(s) \ge 1$, slik at alle symboler i bildet garantert får en gyldig kode ($L_t(s) \ge 1$).
 - **Nylig brukte inaktive symboler ($h_t(s) = 0$):** Beholder et dempet minne ($0{,}25 \cdot \tilde{h}_t(s)$) så lenge vekten er $\ge 2$, slik at symboler slipper å slettes og legges til annethvert bilde. Det reduserer størrelsen på $\Delta$-tabellen og øker sjansen for `MODE_KEEP_PREV`.
@@ -269,7 +269,7 @@ $$
 \Delta S_t = \lbrace s \in \lbrace 0, \dots, 255 \rbrace : L_t(s) \neq L_{t-1}(s) \rbrace = \lbrace s_1 < s_2 < \dots < s_m \rbrace
 $$
 
-Hvis $m = |\Delta S_t| > 0$, pakker `encode_delta_lengths` først 8-bit `(m - 1)` og deretter for hvert $k = 1, \dots, m$ to variabel-lengde prefikskoder:
+Hvis $m = \lvert\Delta S_t\rvert > 0$, pakker `encode_delta_lengths` først 8-bit `(m - 1)` og deretter for hvert $k = 1, \dots, m$ to variabel-lengde prefikskoder:
 
 **1. Symbol-gap** $g_k = s_k - s_{k-1} - 1$ (med $s_0 = -1$):
 
@@ -313,13 +313,13 @@ der $B_t = \sum_{s=0}^{255} h_t(s) L_t(s)$ er eksakt antall kodede databit.
 
 For hvert bilde $t \ge 1$ sammenligner serveren den **totale bytekostnaden** for inntil tre gyldige oppdateringsmodi:
 
-$$
+```math
 \begin{aligned}
 C_{\mathrm{keep}}  &= \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_{t-1}(s) \right\rceil \qquad (\text{kun gyldig hvis } \forall s: h_t(s) > 0 \implies L_{t-1}(s) > 0) \\
 C_{\mathrm{delta}} &= D_t^{\mathrm{delta}} + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil \\
 C_{\mathrm{full}}  &= 128 + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil
 \end{aligned}
-$$
+```
 
 Koderen velger det moduset som minimerer totalen (med prioritet `KEEP_PREV` ved uavgjort, og `DELTA_UPDATE` når $D_t^{\mathrm{delta}} \le 128$):
 
