@@ -26,6 +26,7 @@ En spesialtilpasset, tapsfri **Delta-Kanonisk Huffman-kode (DCH)** for videostr�
   8. [Kostnadsstyrt modusvalg per bilde](#8-kostnadsstyrt-modusvalg-per-bilde)
   9. [Statistisk anomali- og endringsdeteksjon](#9-statistisk-anomali--og-endringsdeteksjon)
   10. [Eksakte måleresultater og kompleksitet](#10-eksakte-måleresultater-og-kompleksitet)
+- [IEEE teknisk rapport (PDF / LaTeX)](#ieee-teknisk-rapport-pdf--latex)
 
 ### 3 inkluderte AI-genererte naturvideoer (`videos/`)
 Alle tre naturvideoene ligger både som standard **`.mp4`** (384×288, spillbare i vanlig videospiller) og som tapsfri **`.dhclip`** (kjører rett i Python 3 uten OpenCV/Pillow):
@@ -408,3 +409,18 @@ La $N = W \cdot H \cdot C$ være antall bytes per bilde og $\lvert\Sigma\rvert =
 | Bitstrøm-koding | $O(N)$ | 32-bit batch-tømming i `encode()` |
 | Bitstrøm-dekoding (LUT) | $O(N)$ forventet | $O(1)$ per symbol for $L \le 10$; maks $O(N \cdot L_{\max})$ worst case |
 | CRC32-verifisering | $O(N)$ | IEEE 802.3 CRC32 via `zlib.crc32` |
+
+---
+
+### IEEE teknisk rapport (PDF / LaTeX)
+
+En komplett 10-siders 2-kolonners IEEE-rapport (`IEEEtran`, forfatter: **Gemini, AI made by Google**) som presenterer hele det matematiske grunnlaget, bevis, protokoll og eksperimentelle resultater på alle 6 forhåndsinnstillinger — med samtlige 7 tabeller og 6 figurer samlet etter referansene — ligger i `docs/paper/`:
+
+- **PDF (klar til lesing):** [docs/paper/dch_ieee_paper.pdf](docs/paper/dch_ieee_paper.pdf)
+- **LaTeX-kildekode:** [docs/paper/dch_ieee_paper.tex](docs/paper/dch_ieee_paper.tex)
+
+Re-kompilering med Tectonic:
+```bash
+cd docs/paper
+tectonic -X compile dch_ieee_paper.tex
+```

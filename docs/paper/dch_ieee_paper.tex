@@ -1,0 +1,789 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+% XeTeX / Tectonic UTF-8 + IEEE Times-kompatibel typografi (støtter æøåÆØÅ)
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+  ]
+  \setsansfont{texgyreheros}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+    Scale = MatchLowercase,
+  ]
+  \setmonofont{texgyrecursor}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+    Scale = 0.86,
+  ]
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{newtxtext}
+\fi
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[norsk]{babel}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{flushend}
+\usepackage{caption}
+\usepackage[hidelinks,
+  pdftitle={Delta-Kanonisk Huffman-koding for tapsfri videostrømming og anomalideteksjon},
+  pdfauthor={Gemini, AI made by Google},
+  pdfsubject={IEEE-teknisk rapport: Matematisk formulering og eksperimentell evaluering av DCH}
+]{hyperref}
+
+% Norske IEEE-betegnelser (inkludert babel-kroker)
+\addto\captionsnorsk{%
+  \renewcommand{\abstractname}{Sammendrag}%
+  \renewcommand{\IEEEkeywordsname}{Nøkkelord}%
+  \renewcommand{\refname}{Referanser}%
+  \renewcommand{\figurename}{Fig.}%
+  \renewcommand{\tablename}{TABELL}%
+  \renewcommand{\proofname}{Bevis}%
+}
+\renewcommand{\abstractname}{Sammendrag}
+\renewcommand{\IEEEkeywordsname}{Nøkkelord}
+\renewcommand{\refname}{Referanser}
+\renewcommand{\figurename}{Fig.}
+\renewcommand{\tablename}{TABELL}
+\emergencystretch=1.6em
+
+% IEEE-tabell- og figurtekster
+\captionsetup[figure]{font=footnotesize,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=false}
+\captionsetup[table]{font=footnotesize,labelfont=sc,labelsep=newline,justification=centering,textfont=sc}
+
+% Teorem- og lemmamiljøer
+\newtheoremstyle{ieeestyle}{4pt}{4pt}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{ieeestyle}
+\newtheorem{theorem}{Teorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposisjon}
+\renewcommand{\proofname}{Bevis}
+
+% Diskrete farger for delikat ramme rundt mørke figurer
+\definecolor{figborder}{HTML}{2D3F63}
+\definecolor{hdrgray}{HTML}{475569}
+
+% Subtil sidetopp/bunn for IEEE-manuskriptstil
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\fontsize{7.5}{9}\selectfont\color{hdrgray}\textit{IEEE Teknisk Rapport --- Delta-Kanonisk Huffman Video Streaming \& Anomalideteksjon}}
+\fancyhead[R]{\fontsize{7.5}{9}\selectfont\color{hdrgray}Gemini, AI made by Google}
+\fancyfoot[C]{\fontsize{8}{10}\selectfont\color{hdrgray}\thepage}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\fontsize{8}{10}\selectfont\color{hdrgray}\thepage}
+}
+
+% Hjelpekommando for ramme rundt mørke diagrammer på hvitt papir
+\newcommand{\framedfig}[2][1.0\textwidth]{%
+  \fboxsep=1.5pt\fboxrule=0.6pt%
+  \textcolor{figborder}{\fbox{\includegraphics[width=#1]{#2}}}%
+}
+
+% Hjelpekommando for norske desimalkomma i mattemodus
+\newcommand{\dc}{{,}}
+
+\hyphenation{Huff-man ka-no-nisk kodelengde kodelengder tabell-opp-da-te-ring a-no-ma-li-de-tek-sjon vi-deo-strøm-ming re-si-du-al-for-de-lin-gen}
+
+\begin{document}
+
+\title{Delta-Kanonisk Huffman-koding (DCH) for Tapsfri\\Videostrømming og Kompresjonsbasert Anomalideteksjon}
+
+\author{%
+  \IEEEauthorblockN{Gemini}
+  \IEEEauthorblockA{\textit{AI made by Google}\\
+  Teknisk rapport og matematisk dokumentasjon\\
+  Kodebase: \url{https://github.com/roblar658/huffmanDeltaAnomalityVideoDetection}\\
+  Desember 2026}
+}
+
+\maketitle
+\thispagestyle{firstpage}
+
+% =========================================================================
+% SAMMENDRAG & NØKKELORD
+% =========================================================================
+\begin{abstract}
+Denne artikkelen presenterer den matematiske formuleringen, protokollarkitekturen og en eksperimentell evaluering av \emph{Delta-Kanonisk Huffman-koding (DCH)}, et fullstendig tapsfritt system for videostrømming og kompresjonsbasert anomalideteksjon implementert i ren Python~3 uten eksterne avhengigheter. I stedet for å sende en komplett Huffman-kodetabell (128~byte) for hvert videobilde, kombinerer DCH modulær temporal differansekoding i $\mathbb{Z}_{256}$, eksponentielt glattet histogramminne (EMA) med dempet hukommelse for inaktive symboler, lengdebegrenset kanonisk Huffman-konstruksjon ($L_{\max}=15$~bit) med eksakt heltalls-Kraft-budsjett ($W=2^{15}=32\,768$), og bit-pakket prefikskoding av kun de endrede kodelengdene ($\Delta L_t$). En kostnadsstyrt modusvelger minimerer total pakkestørrelse per bilde mellom uendret tabell (0~B), delta-oppdatering og full tabell (128~B) over en lokal TCP-forbindelse med 28-byte DHVF-header og ende-til-ende CRC32-verifisering. Endringer i tabell-delta, antall endrede symboler og pakkestørrelse utnyttes deretter av en adaptiv statistisk detektor til å lokalisere visuelle anomalier som lynblink og sceneskift. Evaluering over 540~bilder fordelt på tre AI-genererte naturvideoer og tre syntetiske testscener ($128\times 96$ RGB) viser 0~CRC32-feil, eksakt Kraft-sum $\sum 2^{-L_s}=1\dc 000000$ på hvert eneste bilde, entropireduksjon på opptil 89\dc 7~\%, kompresjonsrater mellom 2\dc 13$\times$ og 6\dc 68$\times$, tabellbesparelse på 14\dc 0~\%--37\dc 8~\% på naturvideoer og 76\dc 8~\%--88\dc 9~\% på syntetiske scener, samt 26\dc 5--39\dc 6~bilder/s over TCP i ren Python~3.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Kanonisk Huffman-koding, delta-koding, tapsfri videokompresjon, Kraft--McMillan-ulikheten, Shannon-entropi, Kullback--Leibler-divergens, anomalideteksjon, oppslagstabell (LUT).
+\end{IEEEkeywords}
+
+% =========================================================================
+% I. INNLEDNING
+% =========================================================================
+\section{Innledning}
+Tapsfri entropikoding av videostrømmer står overfor en grunnleggende avveining mellom \emph{adaptivitet} og \emph{sideinformasjon}. En statisk Huffman-kode~\cite{huffman1952} medfører null tabell-overhead under avspilling, men gir merkbar redundans så snart motivet, belysningen eller bevegelsesmønsteret endrer seg. Motsatt gir en ny optimal kodebok per bilde minimal bildedata-payload nær Shannon-entropien~\cite{shannon1948}, men krever at hele kodetabellen sendes på nytt i hvert eneste bilde.
+
+En viktig bieffekt av dynamisk entropikoding er at selve tilpasningskostnaden avslører strukturelle endringer i signalet. I en rolig videosekvens er differansen mellom to påfølgende bilder sterkt konsentrert rundt null, slik at både residualentropien $H(X_t)$ og endringen i kodelengdevektoren $\Delta L_t = L_t - L_{t-1}$ er små. Ved brå hendelser --- som et lynblink over havet, et nordlysutbrudd eller et hardt sceneskift --- utvides residualfordelingen momentant. Dette gir samtidige, kvantifiserbare utslag i Shannon-entropi, tabell-delta, antall endrede symboler og total overført pakkestørrelse, noe som muliggjør \emph{kompresjonsbasert anomalideteksjon} uten bruk av trente nevrale nettverk.
+
+Denne rapporten dokumenterer og evaluerer \emph{Delta-Kanonisk Huffman (DCH)}-systemet i repositoriet \texttt{huffmanDeltaAnomalityVideoDetection}. Hovedbidragene er:
+\begin{enumerate}
+  \item En fullstendig selvstendig, tapsfri DCH-kodek i ren Python~3 med egenimplementert binær min-heap (\texttt{CustomMinHeap}) og stabil merge-sort (\texttt{custom\_merge\_sort}), uten eksterne biblioteker.
+  \item Eksakt lengdebegrensning ($L_{\max}=15$~bit) basert på heltalls-Kraft-budsjett ($W = 2^{15}$) kombinert med deterministisk kanonisk kodekonstruksjon~\cite{schwartz1964} og $O(1)$ 10-bits direkte oppslagstabell (LUT) for dekoding.
+  \item En kompakt prefikskodet delta-representasjon for endringer i kodelengder, styrt av eksponentialglattet histogramminne (EMA) og en kostnadsoptimal treveis modusvelger.
+  \item En adaptiv, terskelbasert anomali- og endringsdetektor med alvorlighetsrangering og $L_\infty$-baserte piksel-diff-kart, evaluert over ekte lokal TCP-strømming på seks ulike videokilder.
+\end{enumerate}
+
+I tråd med manuskriptformatet er samtlige tabeller (Tabell~\ref{tab:dhvf}--\ref{tab:complexity}) og figurer (Fig.~\ref{fig:pipeline}--\ref{fig:comparison}) samlet i egne seksjoner etter referanselisten.
+
+% =========================================================================
+% II. SYSTEMARKITEKTUR OG BINÆR PROTOKOLL
+% =========================================================================
+\section{Systemarkitektur og binær protokoll}
+Systemet er organisert som en synkronisert klient--server-pipeline over lokal TCP loopback (\texttt{127.0.0.1}) med \texttt{TCP\_NODELAY} aktivert for lav forsinkelse (Fig.~\ref{fig:pipeline}). Kildekoden er delt i fire moduler: \texttt{codec/huffman\_delta.py} (kodek), \texttt{codec/protocol.py} (pakkeformat og temporal diff), \texttt{network/stream\_nodes.py} (TCP-sesjon, telemetri og anomalideteksjon) samt \texttt{gui/app.py} (to-fase Tkinter-grensesnitt).
+
+\subsection{Server- og klientnoder}
+For hvert innkommende bilde $I_t$ beregner servernoden (\texttt{DeltaHuffmanStreamSession}) først en 32-bits kontrollsum $\mathrm{CRC32}(I_t)$ over de ukomprimerte originalbytene, anvender deretter valgfri temporal differansekoding, oppdaterer EMA-histogrammet, konstruerer kandidat-kodeboken, velger optimalt oppdateringsmodus og sender en binær DHVF-pakke over TCP-socketen.
+
+Klientnoden kjører i en egen mottakstråd (\texttt{HuffmanTCPClient}). Den leser én komplett lengdeprefikset melding, pakker ut headeren, synkroniserer sin lokale kodelengdevektor $L_t$ ved hjelp av kun \texttt{delta\_payload}, verifiserer Kraft--McMillan-ulikheten~\cite{kraft1949,mcmillan1956}, dekoder databitstrømmen via 10-bits LUT, inverterer den temporale differansen til $\hat{I}_t$, og sammenligner $\mathrm{CRC32}(\hat{I}_t)$ mot headerens \texttt{orig\_crc32}.
+
+\subsection{To-fase brukergrensesnitt}
+Tkinter-applikasjonen implementerer en bevisst to-fase arbeidsflyt. I \emph{Fase~1} vises utelukkende den strømmede videoen (server original og klient dekodet, oppskalert $3\times$ til $384\times 288$) uten grafer eller nøkkeltall. Når alle bilder er overført, bytter applikasjonen automatisk til \emph{Fase~2}, som presenterer tre klikkbare tidsseriegrafer med rødrosa highlight-bånd for detekterte anomalier, bildeinspeksjon (original, dekodet eller forsterket piksel-diff-kart), samt en \texttt{Topp:}-nedtrekksmeny sortert på største endringer.
+
+\subsection{Binær DHVF-pakkestruktur}
+Hver TCP-melding prefikses med en 4-byte usignert heltallslengde (\texttt{>I}), etterfulgt av en DHVF-pakke (\emph{Delta Huffman Video Frame}) i big-endian byteordning med formatstreng \texttt{>4sIHHBBIHII} (Fig.~\ref{fig:packet}). Headeren er eksakt 28~byte lang og oppsummert i Tabell~\ref{tab:dhvf}. Flaggbyten på offset~13 koder oppdateringsmodus i bit~0--1 (\texttt{mask = 0x03}) og temporal differanse i bit~2 (\texttt{0x04}). Den totale pakkestørrelsen rapportert som \texttt{total\_wire\_bytes} (ekskl.\ 4-byte TCP-rammeprefiks) er:
+\begin{equation}
+  W_t = 28 + D_t + \left\lceil \frac{B_t}{8} \right\rceil \quad [\text{byte}],
+  \label{eq:wire}
+\end{equation}
+der $D_t = |\texttt{delta\_payload}_t| \in [0, 128]$ er tabell-payloaden og $B_t$ er det eksakte antallet kodede databit.
+
+% =========================================================================
+% III. MATEMATISK FORMULERING
+% =========================================================================
+\section{Matematisk formulering}
+La alfabetet være $\Sigma = \{0, 1, \dots, 255\}$ med størrelse $|\Sigma| = 256$. En videosekvens på $T$ bilder med bredde $W$, høyde $H$ og $C \in \{1, 3\}$ fargekanaler representeres som flate bytevektorer $I_t \in \mathbb{Z}_{256}^{N}$ av lengde $N = W \cdot H \cdot C$ for $t \in \{0, 1, \dots, T-1\}$. Ved standardoppløsning ($128\times 96$ RGB) er $N = 36\,864$~byte per bilde. Ved gråtonevalg (\texttt{--gray}) konverteres RGB først med heltalls-Rec.~601:
+\begin{equation}
+  Y_p = \left\lfloor \frac{77 R_p + 150 G_p + 29 B_p}{256} \right\rfloor.
+  \label{eq:gray}
+\end{equation}
+
+\subsection{Tapsfri temporal differansekoding i $\mathbb{Z}_{256}$}
+For $t = 0$ (eller når \texttt{--no-temporal} er aktiv) settes $R_0 = I_0$. For $t \ge 1$ beregnes den modulære inter-frame-residualen bytevis i den cykliske gruppen $(\mathbb{Z}_{256}, +)$:
+\begin{equation}
+  R_t[i] = \bigl(I_t[i] - I_{t-1}[i]\bigr) \bmod 256, \quad i \in \{0, \dots, N-1\}.
+  \label{eq:tdiff_enc}
+\end{equation}
+På klientsiden rekonstrueres bildet ved den inverse gruppeoperasjonen:
+\begin{equation}
+  \hat{I}_t[i] = \bigl(\hat{I}_{t-1}[i] + R_t[i]\bigr) \bmod 256.
+  \label{eq:tdiff_dec}
+\end{equation}
+
+\begin{theorem}[Eksakt invertibilitet]
+  Forutsatt tapsfri entropidekoding av $R_t$ for alle $t \ge 0$, gjelder $\hat{I}_t = I_t$ bit-for-bit for alle $t \in \{0, \dots, T-1\}$ uten behov for utvidet symbolalfabet eller fortegnsbit.
+\end{theorem}
+\begin{proof}
+  For basistilfellet $t = 0$ overføres $R_0 = I_0$ direkte, slik at $\hat{I}_0 = R_0 = I_0$. Anta induktivt at $\hat{I}_{t-1}[i] = I_{t-1}[i]$ for alle $i$. Ved innsetting av~\eqref{eq:tdiff_enc} i~\eqref{eq:tdiff_dec} får vi i $\mathbb{Z}_{256}$:
+  \begin{equation*}
+    \hat{I}_t[i] \equiv I_{t-1}[i] + \bigl(I_t[i] - I_{t-1}[i]\bigr) \equiv I_t[i] \pmod{256}.
+  \end{equation*}
+  Siden både $\hat{I}_t[i]$ og $I_t[i]$ ligger i det kanoniske restsystemet $\{0, \dots, 255\}$, følger $\hat{I}_t[i] = I_t[i]$.
+\end{proof}
+
+En nøkkelegenskap ved~\eqref{eq:tdiff_enc} er at små negative pikselendringer ($-1, -2, -3$) avbildes til symbolene $255, 254, 253$. Fordi Huffman-koding er invariant under permutasjon av alfabetet, tildeles disse symbolene like korte kodeord som $+1, +2, +3$. I figurer kartlegges $s \in [128, 255]$ til signert residual $r = s - 256 \in [-128, -1]$ for visuell symmetri (Fig.~\ref{fig:temporal}).
+
+\subsection{Empirisk histogram og eksponentielt glattet minne (EMA)}
+Det eksakte empiriske histogrammet for residualbilde $R_t$ er
+\begin{equation}
+  h_t(s) = \sum_{i=0}^{N-1} \mathbf{1}\bigl[R_t[i] = s\bigr], \qquad \sum_{s=0}^{255} h_t(s) = N.
+  \label{eq:hist}
+\end{equation}
+Å bygge et nytt Huffman-tre direkte fra $h_t$ gir optimal enkeltbildekompresjon, men små stokastiske svingninger blant lavfrekvente symboler fører til hyppig «flimring» i tretopologien og dermed større tabell-deltaer. Koderen vedlikeholder derfor et eksponentielt glattet histogram (EMA) styrt av stabilitetsparameteren $\alpha \in [0, 0\dc 95]$ (standard $\alpha = 0\dc 35$):
+\begin{equation}
+  \tilde{h}_0(s) = h_0(s), \qquad \tilde{h}_t(s) = \alpha \tilde{h}_{t-1}(s) + (1-\alpha) h_t(s).
+  \label{eq:ema}
+\end{equation}
+Ved $\alpha = 0$ reduseres~\eqref{eq:ema} til ren enkeltbildestatistikk. Med dempet hvilevekt $r_t(s) = \operatorname{round}(0\dc 25\,\tilde{h}_t(s))$ beregnes heltallsvektene $w_t(s)$ for Huffman-konstruksjonen stykkevis:
+\begin{equation}
+  w_t(s) =
+  \begin{cases}
+    \max\bigl(1, \operatorname{round}(\tilde{h}_t(s))\bigr), & h_t(s) > 0, \\[2pt]
+    r_t(s), & h_t(s) = 0 \land r_t(s) \ge 2, \\[2pt]
+    0, & \text{ellers}.
+  \end{cases}
+  \label{eq:weights}
+\end{equation}
+Første gren garanterer at ethvert symbol som faktisk forekommer i $R_t$ mottar positiv vekt og dermed en gyldig kode ($L_t(s) \ge 1$). Andre gren bevarer et dempet minne ($0\dc 25\,\tilde{h}_t(s)$) for nylig brukte symboler, slik at de ikke slettes og gjeninnføres annethvert bilde.
+
+\subsection{Shannon-entropi, kryssentropi og KL-divergens}
+Med empirisk sannsynlighetsfordeling $p_t(s) = h_t(s)/N$ er Shannon-entropien~\cite{shannon1948} (i bit per symbol):
+\begin{equation}
+  H(X_t) = -\sum_{s:\,p_t(s) > 0} p_t(s)\log_2 p_t(s) \in [0, 8].
+  \label{eq:entropy}
+\end{equation}
+Den faktiske gjennomsnittlige kodelengden gitt kodebokens lengdevektor $L_t$ er
+\begin{equation}
+  \bar{L}_t = \frac{1}{N} \sum_{s=0}^{255} h_t(s) L_t(s) = \sum_{s=0}^{255} p_t(s) L_t(s).
+  \label{eq:avglen}
+\end{equation}
+For enhver symbol-for-symbol optimal prefiksfri kode garanterer Shannons kildekodingsteorem~\cite{shannon1948,cover2006} kombinert med kravet $L_t(s) \ge 1$ at:
+\begin{equation}
+  \max\bigl(1,\, H(X_t)\bigr) \le \bar{L}_t < H(X_t) + 1.
+  \label{eq:shannon_bound}
+\end{equation}
+Når $p_t(0) \to 1$ i svært rolige scener, kan $H(X_t) \ll 1$, mens $\bar{L}_t \ge 1$ forblir et hardt nedre gulv for symbolvis Huffman-koding.
+
+Når kodeboken bygges fra EMA-fordelingen $q_t(s) = w_t(s) / \sum_{j=0}^{255} w_t(j)$ i stedet for $p_t(s)$, er den forventede kodelengden styrt av kryssentropien~\cite{kullback1951,cover2006}:
+\begin{equation}
+  \bar{L}_t \approx H(p_t, q_t) = H(p_t) + D_{\mathrm{KL}}(p_t \Vert q_t),
+  \label{eq:crossentropy}
+\end{equation}
+der Kullback--Leibler-divergensen er
+\begin{equation}
+  D_{\mathrm{KL}}(p_t \Vert q_t) = \sum_{s:\,p_t(s) > 0} p_t(s) \log_2 \frac{p_t(s)}{q_t(s)} \ge 0.
+  \label{eq:kldiv}
+\end{equation}
+Ligning~\eqref{eq:crossentropy} gir den direkte teoretiske tolkningen av $\alpha$: økt $\alpha$ reduserer tabellendringer ($D_t$), men innfører et fordelingsslep $D_{\mathrm{KL}}(p_t \Vert q_t) > 0$ når videostatistikken driver raskt.
+
+\subsection{Lengdebegrenset Huffman og heltalls-Kraft-budsjett}
+Huffman-treet konstrueres ved iterativ sammenslåing i en egenimplementert binær min-heap (\texttt{CustomMinHeap}), der hvert element er tuplet $(\text{vekt}, \text{høyde}, \text{node\_id})$. Å bryte lik vekt etter laveste undertrehøyde reduserer maksimal og varians i kodelengde, samtidig som \texttt{node\_id} sikrer full determinisme. Dybder beregnes med iterativ stakk-traversering for å unngå rekursjonsbegrensning.
+
+For at hver kodelengde skal kunne lagres i 4~bit ($0 \dots 15$, der $0$ markerer inaktivt symbol), må alle aktive kodelengder oppfylle $1 \le L_s \le L_{\max} = 15$. (For én enkelt aktiv symbolverdi settes $L_s = 1$.) Enhver unik dekodbar binær prefikskode må oppfylle Kraft--McMillan-ulikheten~\cite{kraft1949,mcmillan1956}:
+\begin{equation}
+  \sum_{s:\,L_s > 0} 2^{-L_s} \le 1.
+  \label{eq:kraft}
+\end{equation}
+I stedet for den mer komplekse package-merge-algoritmen~\cite{larmore1990} benytter DCH en rask, deterministisk heltallsjustering. Ved å multiplisere~\eqref{eq:kraft} med budsjettet $W = 2^{L_{\max}} = 2^{15} = 32\,768$ unngås all flyttallsavrunding:
+\begin{equation}
+  K = \sum_{s:\,L_s > 0} 2^{15 - L_s} \le W = 32\,768.
+  \label{eq:kraft_int}
+\end{equation}
+Dersom det ubegrensede treet har $\max_s L_s > 15$, klippes først $L_s \leftarrow \min(L_s, 15)$ (som kan gi $K > W$), og aktive symboler sorteres etter stigende vekt med egen stabil \texttt{custom\_merge\_sort}.
+
+\begin{lemma}[Eksakte heltallsoppdateringer av $K$]
+  Å forlenge én kode med $L_s < 15$ ved $L_s \leftarrow L_s + 1$ endrer heltalls-Kraft-summen med
+  \begin{equation}
+    \Delta K_{+} = 2^{15-(L_s+1)} - 2^{15-L_s} = -2^{15-(L_s+1)}.
+    \label{eq:dk_inc}
+  \end{equation}
+  Å forkorte én kode med $L_s > 1$ ved $L_s \leftarrow L_s - 1$ endrer summen med
+  \begin{equation}
+    \Delta K_{-} = 2^{15-(L_s-1)} - 2^{15-L_s} = +2^{15-L_s}.
+    \label{eq:dk_dec}
+  \end{equation}
+\end{lemma}
+\begin{proof}
+  Begge identiteter følger direkte av $2^{m+1} - 2^m = 2^m$ for henholdsvis $m = 15 - (L_s + 1)$ og $m = 15 - L_s$.
+\end{proof}
+
+Algoritmen kjører to grådige faser:
+\begin{itemize}
+  \item \emph{Steg~1 ($K > W$):} Itererer over symboler i \emph{stigende} vektrekkefølge (sjeldneste først) og øker $L_s \leftarrow L_s + 1$ der $L_s < 15$ inntil $K \le W$. Siden $|\Sigma| = 256 \le 2^{15}$, er løsning alltid garantert.
+  \item \emph{Steg~2 ($K < W$):} Itererer i \emph{synkende} vektrekkefølge (hyppigste først) og forkorter $L_s \leftarrow L_s - 1$ der $L_s > 1$ og $K + 2^{15-L_s} \le W$, slik at ledig Kraft-kapasitet utnyttes maksimalt.
+\end{itemize}
+Klienten kontrollerer alltid at $\sum_{L_s>0} 2^{-L_s} \le 1 + 10^{-9}$ etter hver mottatte oppdatering og avviser ugyldige tabeller.
+
+\subsection{Kanonisk Huffman-kode og $O(1)$ 10-bits LUT-dekoding}
+I kanonisk Huffman-koding~\cite{schwartz1964,moffat1997} trenger ikke selve trestrukturen overføres; lengdevektoren $L_t = (L_t(0), \dots, L_t(255))$ bestemmer kodeboken entydig. La $n_b = |\{s \in \Sigma : L_t(s) = b\}|$ (\texttt{bl\_count[b]}) for $b \in \{1, \dots, 15\}$ med $n_0 = 0$. Startkoden $c_0[b]$ (\texttt{first\_code[b]}) beregnes rekursivt som:
+\begin{equation}
+  c_0[0] = 0, \qquad c_0[b] = \bigl(c_0[b-1] + n_{b-1}\bigr) \cdot 2.
+  \label{eq:canonical}
+\end{equation}
+For hver lengde $b$ tildeles symbolene med $L_t(s) = b$ i stigende leksikografisk rekkefølge $s = 0, 1, \dots, 255$ påfølgende heltall $c_0[b], c_0[b]+1, \dots, c_0[b]+n_b-1$.
+
+For effektiv dekoding i ren Python~3 oppretter \texttt{CanonicalCodebook} to parallelle oppslagstabeller (\texttt{lut\_sym}, \texttt{lut\_len}) av størrelse $2^{10} = 1\,024$ (\texttt{LUT\_BITS = 10}, Fig.~\ref{fig:canonical}). Ethvert symbol $s$ med kode $c$ og lengde $l \le 10$ fyller hele prefiksintervallet:
+\begin{equation}
+  k \in \bigl[c \cdot 2^{10-l},\; (c+1)\cdot 2^{10-l} - 1\bigr]
+  \label{eq:lut_span}
+\end{equation}
+med $\texttt{lut\_sym}[k] = s$ og $\texttt{lut\_len}[k] = l$. Under dekoding leses de neste 10~bittene (\texttt{peek}) uten å forbruke dem:
+\begin{itemize}
+  \item Dersom $\texttt{lut\_len}[\texttt{peek}] = l > 0$, returneres $\texttt{lut\_sym}[\texttt{peek}]$ direkte i $O(1)$ tid og bufferen forskyves $l$~bit.
+  \item Dersom $\texttt{lut\_len}[\texttt{peek}] = 0$ ($11 \le L_s \le 15$), aktiveres en kanonisk fallback-løkke som leser 1~bit per steg inntil $0 \le \text{code} - c_0[b] < n_b$, og slår opp symbolet i \texttt{ordered\_syms}~\cite{moffat1997} (maksimalt 15~steg).
+\end{itemize}
+På kodesiden tømmes bitbufferen i 32-bits blokker hver gang \texttt{nbits >= 32}, slik at Python unngår vilkårlig-presisjons heltallsoverhead.
+
+\subsection{Bit-pakket delta-koding av kodelengder}
+Mellom bilde $t-1$ og bilde $t$ dannes den ordnede mengden av endrede symboler:
+\begin{equation}
+  \Delta S_t = \bigl\{s \in \Sigma : L_t(s) \neq L_{t-1}(s)\bigr\} = \{s_1 < \dots < s_m\}.
+  \label{eq:delta_set}
+\end{equation}
+Dersom $m = |\Delta S_t| > 0$, koder \texttt{encode\_delta\_lengths} først en 8-bits teller $(m - 1)$ (som dekker $m \in [1, 256]$). For hver endring $k = 1, \dots, m$ defineres symbol-gapet $g_k = s_k - s_{k-1} - 1$ (med $s_0 = -1$) og lengde-deltaet $d_k = L_t(s_k) - L_{t-1}(s_k)$, som kodes med de to prefiksfrie tabellene i Tabell~\ref{tab:delta_codes}. Total payloadstørrelse blir:
+\begin{equation}
+  D_t^{\mathrm{delta}} = \left\lceil \frac{1}{8}\left(8 + \sum_{k=1}^{m} \bigl(b_{\mathrm{gap}}(g_k) + b_{\mathrm{diff}}(d_k)\bigr)\right) \right\rceil \quad [\text{byte}].
+  \label{eq:delta_bytes}
+\end{equation}
+Til sammenligning krever en full 4-bits pakket tabell (\texttt{pack\_full\_lengths}) alltid eksakt $D^{\mathrm{full}} = 256 \cdot 4 / 8 = 128$~byte (1\,024~bit).
+
+\emph{Regneeksempel (illustrert i Fig.~\ref{fig:packet}):} Anta tre endrede symboler: $(s_1=2:\; 4\to 5)$, $(s_2=5:\; 6\to 5)$ og $(s_3=18:\; 0\to 9)$. Da får vi $(m-1)=2$ (8~bit), $(g_1=2, d_1=+1) \mapsto \texttt{010\,00}$ (5~bit), $(g_2=2, d_2=-1) \mapsto \texttt{010\,01}$ (5~bit), og $(g_3=12, d_3=+9) \mapsto \texttt{101000\,111001}$ (12~bit). Summen er $30$~databit $+ 2$~padbit $= 4$~byte --- en reduksjon på $96\dc 9~\%$ sammenlignet med 128~byte.
+
+\subsection{Kostnadsstyrt modusvalg per bilde}
+For hvert bilde $t \ge 1$ evaluerer koderen eksakt bytekostnad (uten konstant 28-byte header) for de gyldige oppdateringsmodiene:
+\begin{align}
+  C_{\mathrm{keep}}  &= \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_{t-1}(s) \right\rceil, \label{eq:ckeep} \\
+  C_{\mathrm{delta}} &= D_t^{\mathrm{delta}} + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil, \label{eq:cdelta} \\
+  C_{\mathrm{full}}  &= 128 + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil, \label{eq:cfull}
+\end{align}
+der \texttt{MODE\_KEEP\_PREV} ($m=0$) kun er gyldig hvis forrige kodebok dekker alle aktive symboler:
+\begin{equation}
+  \forall s \in \Sigma:\quad h_t(s) > 0 \implies L_{t-1}(s) > 0.
+  \label{eq:keep_valid}
+\end{equation}
+Koderen velger det optimale moduset
+\begin{equation}
+  m_t^\star = \arg\min_{m \in \mathcal{M}_{\mathrm{gyldig}}(t)} C_m,
+  \label{eq:mode_opt}
+\end{equation}
+med deterministisk prioritet \texttt{KEEP\_PREV} ($0$) ved uavgjort, deretter \texttt{DELTA\_UPDATE} ($1$) dersom $D_t^{\mathrm{delta}} \le 128$, og ellers \texttt{FULL\_TABLE} ($2$). For startbildet $t = 0$ velges \texttt{DELTA\_UPDATE} hvis $D_0^{\mathrm{delta}} < 128$, ellers \texttt{FULL\_TABLE}.
+
+\subsection{Statistisk anomali- og endringsdeteksjon}
+Etter fullført overføring analyserer \texttt{detect\_\allowbreak change\_\allowbreak events} tidsseriene for tabell-delta $D_t$, antall endrede symboler $c_t = |\Delta S_t|$ og total pakkestørrelse $W_t$. For å unngå at starttabellen ved $t = 0$ skjevvrider statistikken, beregnes gjennomsnitt og populasjons\-standardavvik over halen $\mathcal{T} = \{1, \dots, T-1\}$ (for $T > 2$, $M = |\mathcal{T}|$):
+\begin{align}
+  \mu_d &= \frac{1}{M}\sum_{t \in \mathcal{T}} D_t, &
+  \sigma_d &= \sqrt{\frac{1}{M}\sum_{t \in \mathcal{T}} (D_t - \mu_d)^2}, \label{eq:stat_d} \\
+  \mu_c &= \frac{1}{M}\sum_{t \in \mathcal{T}} c_t, &
+  \sigma_c &= \sqrt{\frac{1}{M}\sum_{t \in \mathcal{T}} (c_t - \mu_c)^2}. \label{eq:stat_c}
+\end{align}
+De adaptive tersklene utstyres med et nedre gulv for å dempe falske alarmer på tilnærmet statiske klipp:
+\begin{align}
+  \tau_d &= \max\bigl(18\dc 0,\; \mu_d + 0\dc 95\,\sigma_d\bigr), \label{eq:taud} \\
+  \tau_c &= \max\bigl(14\dc 0,\; \mu_c + 0\dc 95\,\sigma_c\bigr). \label{eq:tauc}
+\end{align}
+Hvert bilde $t$ evalueres mot fem uavhengige regler gjengitt i Tabell~\ref{tab:anomaly_rules}. Dersom minst én regel slår inn, registreres en \texttt{ChangeEvent} med additiv alvorlighetsscore $S_t$. I GUI-ets \texttt{Topp:}-meny rangeres hendelsene leksikografisk etter $(D_t, S_t, c_t)$.
+
+For visuell lokalisering av endringen genererer \texttt{frames\_diff\_to\_ppm} et pikselvis endringskart basert på $L_\infty$-normen mellom påfølgende RGB-piksler:
+\begin{equation}
+  d_p = \lVert I_t(p) - I_{t-1}(p) \rVert_\infty = \max_{c \in \{R,G,B\}} |I_{t,c}(p) - I_{t-1,c}(p)|.
+  \label{eq:linf}
+\end{equation}
+Uendrede piksler ($d_p = 0$) dempes til $\lfloor I_t(p)/8 \rfloor$, mens endrede piksler ($d_p > 0$) fargekodes til $\bigl(\min(255, 64+3 d_p),\; \min(255, 2 d_p),\; 28\bigr)$.
+
+\subsection{Asymptotisk kompleksitet}
+Tabell~\ref{tab:complexity} oppsummerer tidskompleksiteten per bilde. Fordi alfabetstørrelsen $|\Sigma| = 256$ og LUT-størrelsen $2^{10} = 1\,024$ er konstanter, skalerer både koding og forventet dekoding lineært i antall bildebytes, $O(N)$, med $O(|\Sigma|\log|\Sigma|)$ konstant overhead per bilde for trebygging og Kraft-begrensning.
+
+% =========================================================================
+% IV. EKSPERIMENTELLT OPPSETT OG RESULTATER
+% =========================================================================
+\section{Eksperimentelt oppsett og resultater}
+Alle målinger ble kjørt på Python~3.13.14 (Windows~11) over ekte lokal TCP loopback med standardparametrene $W=128$, $H=96$, $C=3$ ($N = 36\,864$~byte/bilde), $T = 90$~bilder per video ($3\,317\,760$~byte $= 3\,240\dc 0$~KB rådata) og $\alpha = 0\dc 35$. Full-tabell-baselinen tilsvarer $90 \times 128 = 11\,520$~byte ($11\dc 25$~KB) ren tabell-overhead per video.
+
+Evalueringen dekker samtlige seks innebygde forhåndsinnstillinger:
+\begin{itemize}
+  \item \emph{Tre AI-genererte naturvideoer} (\texttt{.dhclip}, tapsfri): \texttt{natur\_nordlys} (nordlys over norsk fjord), \texttt{natur\_fossefall} (fossefall i granskog) og \texttt{natur\_solnedgang} (solnedgang med stormskyer og lynblink).
+  \item \emph{Tre prosedyrelle testscener}: \texttt{dynamisk} (bevegelse + harde sceneskift ved $t=30$ og $t=60$), \texttt{rolig} (minimal bevegelse) og \texttt{stress} (høy entropi og hyppige sceneskift).
+\end{itemize}
+
+\subsection{Kompresjonsytelse og temporal entropireduksjon}
+Fullstendige resultater er oppgitt i Tabell~\ref{tab:results} og visualisert i Fig.~\ref{fig:temporal}. Temporal differansekoding er den desidert største driveren for kompresjon:
+\begin{itemize}
+  \item På naturvideoene faller gjennomsnittlig Shannon-entropi fra $6\dc 84$--$7\dc 02$~b/sym til $3\dc 25$--$3\dc 67$~b/sym (en reduksjon på $46\dc 4~\%$--$53\dc 1~\%$). Kompresjonsraten dobles fra $1\dc 13\times$--$1\dc 16\times$ til $2\dc 13\times$--$2\dc 40\times$.
+  \item På de syntetiske scenene faller entropien fra $3\dc 51$ til $0\dc 86$~b/sym på \texttt{dynamisk} ($5\dc 45\times$) og fra $4\dc 24$ til $0\dc 44$~b/sym på \texttt{rolig} ($6\dc 68\times$, $89\dc 7~\%$ entropireduksjon).
+\end{itemize}
+Over alle $6 \times 90 = 540$ overførte bilder ble det registrert \textbf{0~CRC32-feil}, og Kraft-summen var eksakt $1\dc 000000$ på hvert eneste bilde. Effektiv gjennomstrømming i ren Python~3 (inkludert seriell TCP-rundtur) lå mellom $26\dc 5$~FPS (\texttt{natur\_solnedgang}) og $39\dc 6$~FPS (\texttt{rolig}), godt over GUI-ets standard avspillingsmål på $15$~FPS.
+
+\subsection{Tabellbesparelse og modusfordeling}
+Som vist i Tabell~\ref{tab:results} og Fig.~\ref{fig:comparison}A reduserer DCH tabell-overheaden på alle seks videokilder:
+\begin{itemize}
+  \item \emph{Naturvideoer:} \texttt{natur\_solnedgang} sparer $4\,355$~B ($37\dc 8~\%$), \texttt{natur\_nordlys} sparer $3\,132$~B ($27\dc 2~\%$) og den teksturrike \texttt{natur\_fossefall} sparer $1\,609$~B ($14\dc 0~\%$, der 24~bilder automatisk faller tilbake til 128~B \texttt{FULL\_TABLE} fordi i snitt $129\dc 3$ av 256~symboler endrer lengde).
+  \item \emph{Syntetiske scener:} \texttt{rolig} sparer $10\,246$~B ($88\dc 9~\%$, 21~bilder med 0~B \texttt{KEEP\_PREV}), \texttt{dynamisk} sparer $9\,625$~B ($83\dc 6~\%$, 0~full-tabell-resets), og \texttt{stress} sparer $8\,851$~B ($76\dc 8~\%$, 25~\texttt{KEEP\_PREV}-bilder mellom brå skift).
+\end{itemize}
+I total wire-størrelse slår DCH ($\alpha=0\dc 35$) ren enkeltbilde-Huffman på \texttt{natur\_nordlys} ($-776$~B), \texttt{dynamisk} ($-2\,932$~B) og \texttt{rolig} ($-9\,322$~B). På \texttt{natur\_solnedgang} ($+2\,108$~B, $+0\dc 14~\%$), \texttt{natur\_fossefall} ($+4\,514$~B, $+0\dc 33~\%$) og \texttt{stress} ($+4\,637$~B, $+0\dc 33~\%$) er total wire marginalt høyere enn enkeltbilde-optimal Huffman grunnet EMA-etterslepet beskrevet av~\eqref{eq:crossentropy}.
+
+\subsection{EMA-stabilitetssveip ($\alpha$-analyse)}
+For å kvantifisere avveiningen mellom tabellstabilitet og KL-divergens ble $\alpha$ sveipet over $\{0\dc 00, 0\dc 15, 0\dc 35, 0\dc 55, 0\dc 75, 0\dc 90\}$ for \texttt{natur\_solnedgang} og \texttt{dynamisk} (Tabell~\ref{tab:ema_sweep}, Fig.~\ref{fig:comparison}B).
+
+På \texttt{natur\_solnedgang} faller tabell-overheaden monotont fra $9\,111$~B ($\alpha=0\dc 00$, $140\dc 1$ endrede symboler/bilde) til $7\,165$~B ($\alpha=0\dc 35$) og $3\,746$~B ($\alpha=0\dc 90$, en reduksjon på $67\dc 5~\%$ mot full tabell). Samtidig øker koderedundansen $\bar{L} - H(X)$ ikke-lineært fra $+0\dc 017$~b/sym ($\alpha=0\dc 00$) via $+0\dc 032$~b/sym ($\alpha=0\dc 35$) til $+0\dc 248$~b/sym ($\alpha=0\dc 90$). Uten glatting ($\alpha=0\dc 00$) oppnår DCH $1\,503\,889$~B totalt --- $2\,409$~B \emph{lavere} enn full enkeltbilde-Huffman ($1\,506\,298$~B). Standardvalget $\alpha = 0\dc 35$ gir dermed et gunstig kompromiss: kraftig reduksjon i tabellstøy (som også skjerper anomalideteksjonen) til en merkostnad på bare $+0\dc 016$~b/sym.
+
+På \texttt{dynamisk} stiger antall null-byte \texttt{KEEP\_PREV}-bilder fra 4 ($\alpha=0\dc 00$) til 19 ($\alpha=0\dc 90$), og tabell-overheaden synker til bare $1\,254$~B ($89\dc 1~\%$ besparelse).
+
+\subsection{Verifikasjon mot Shannons kildekodingsteorem}
+Fig.~\ref{fig:comparison}C plotter $(\,H(X_t), \bar{L}_t\,)$ for 360~enkeltbilder på tvers av fire forhåndsinnstillinger. Alle datapunkter ligger innenfor det teoretiske båndet $\max(1, H) \le \bar{L}_t < H + 1$. På de tre naturvideoene (der $H \in [2\dc 7, 7\dc 1]$~b/sym) ligger den gjennomsnittlige redundansen på kun $+0\dc 032$ til $+0\dc 061$~b/sym ($0\dc 9~\%$--$1\dc 7~\%$ over Shannon-grensen). På \texttt{dynamisk} ($H=0\dc 856$) og \texttt{rolig} ($H=0\dc 438$) er gapet henholdsvis $+0\dc 601$ og $+0\dc 750$~b/sym --- en direkte empirisk demonstrasjon av $L_s \ge 1$-gulvet i~\eqref{eq:shannon_bound}.
+
+\subsection{Kasusstudier: Anomalideteksjon}
+Tabell~\ref{tab:events} viser de kraftigste detekterte hendelsene ($t > 0$) for \texttt{natur\_solnedgang}, \texttt{dynamisk} og \texttt{natur\_nordlys}.
+
+\emph{1) Lynblink i \texttt{03\_solnedgang\_hav} (Fig.~\ref{fig:anomaly}):} I den rolige fasen ($t = 30$) er $45\dc 4~\%$ av alle residualbytes eksakt null ($H = 3\dc 51$~b/sym, $W_{30} = 16\dc 0$~KB, $D_{30} = 81$~B). Ved lynblinket ($t = 54$) faller andelen $r = 0$ til $29\dc 9~\%$, entropien hopper med $+1\dc 94$~b/sym til $5\dc 44$~b/sym, total wire øker fra $15\dc 7$~KB ($t=53$) til $25\dc 4$~KB ($25\,999$~B), og $223$ av $256$~symboler endrer kodelengde (Fig.~\ref{fig:canonical}A). Dette tvinger frem \texttt{FULL\_TABLE} ($128$~B) og gir $S_{54} = 6\dc 76$. Ettergløden ($t = 55$--$58$) danner et tydelig sammenhengende highlight-bånd før strømmen stabiliserer seg tilbake til baseline. $L_\infty$-diff-kartet i Fig.~\ref{fig:anomaly} lokaliserer både selve lynet, sjøfuglene og den opplyste havoverflaten.
+
+\emph{2) Sceneskift i \texttt{dynamisk}:} De to harde sceneskiftene ved $t = 30$ ($W_{30} = 24\,136$~B, $H = 4\dc 56$~b/sym) og $t = 60$ ($W_{60} = 22\,153$~B, $H = 4\dc 36$~b/sym) utløser både $\Delta$-terskelen og størrelseshopp-regelen ($W_t/W_{t-1} \ge 1\dc 65$), og rangeres helt øverst med alvorlighetsscore $S_{60} = 10\dc 37$ og $S_{30} = 9\dc 98$.
+
+\emph{3) Oppstartseffekt ($t = 1$--$3$):} På alle naturvideoene fanges $t = 1$ (og delvis $t = 2$--$3$) opp med høy score ($S_1 = 6\dc 91$--$7\dc 11$). Dette skyldes den brå overgangen fra rå pikselverdier ved $t=0$ ($H \approx 7\dc 0$~b/sym) til temporale residualer ved $t=1$ ($H \approx 3\dc 5$~b/sym), samt at EMA-historikken $\tilde{h}_0$ inneholder det rå startbildet.
+
+\subsection{Enhets- og integrasjonstester}
+Testsuiten \texttt{test\_codec.py} bekreftet at samtlige tester besto uten feil, inkludert:
+\begin{itemize}
+  \item Fibonacci-vektet verste-tilfelle lengdebegrensning ($L_{\max}=15$, Kraft-sum $1\dc 000000$).
+  \item Grensetilfeller for 0 og 1 aktivt symbol.
+  \item 200 tilfeldige delta-pakking/utpakking-overganger (\texttt{roundtrip}).
+  \item 120-bilders ende-til-ende TCP-strøm med temporal diff ($2\dc 84\times$, tabell $2\,236$ vs.\ $15\,360$~B) og uten ($1\dc 75\times$, tabell $1\,977$ vs.\ $15\,360$~B).
+  \item Automatisk highlight-deteksjon på \texttt{dynamisk} (bekrefter treff ved $t=30$ og $t=60$).
+\end{itemize}
+
+% =========================================================================
+% V. DISKUSJON OG BEGRENSNINGER
+% =========================================================================
+\section{Diskusjon og begrensninger}
+Resultatene viser at DCH oppnår høy kompresjonsnøyaktighet og intuitiv anomalideteksjon med minimal kodekompleksitet, men flere prinsipielle begrensninger er verdt å fremheve:
+
+\begin{enumerate}
+  \item \emph{Symbolvis redundans ved lav entropi:} På \texttt{rolig} ($H = 0\dc 44$~b/sym) medfører Huffman-kravet $L_s \ge 1$ over $170~\%$ relativ redundans mot Shannon-grensen. Å kombinere temporal diff med run-length-koding (RLE) av null-sekvenser, blokksymboler eller asymmetriske tallsystemer (rANS) ville eliminert $1$-bit-gulvet.
+  \item \emph{EMA-initialisering ved $t = 1$:} Fordi $R_0 = I_0$ er ukomprimert råpikseldata mens $R_1$ er en residualfordeling, forurenser $\tilde{h}_0 = h_0$ de første 2--3~bildene. Å tilbakestille EMA-tilstanden ved $t = 1$ når \texttt{temporal\_diff = True} ville redusert både tabell-overhead og falske oppstarts-highlights.
+  \item \emph{Batch- vs.\ sanntidsdeteksjon:} Tersklene $\tau_d$ og $\tau_c$ i~\eqref{eq:taud}--\eqref{eq:tauc} beregnes globalt etter fullført strøm. For kontinuerlig videoovervåkning bør disse erstattes av et kausalt glidende vindu (f.eks.\ siste $K$ bilder eller robust median/MAD-estimator).
+  \item \emph{Feilpropagering over upålitelige nett:} Både differensiell kodebokoppdatering ($L_{t-1} \to L_t$) og temporal diff ($I_{t-1} \to I_t$) forutsetter tapsfri, ordnet levering. Over TCP er dette garantert; ved eventuell overføring over UDP/RTP kreves periodiske nøkkelbilder (\texttt{MODE\_FULL\_TABLE} med \texttt{tdiff = 0}).
+  \item \emph{Heuristisk vs.\ optimal lengdebegrensning:} Den to-fasede heltalls-Kraft-justeringen er svært enkel og oppnådde eksakt $K = W$ i alle tester, men gir ikke formell global optimalitetsgaranti på linje med package-merge~\cite{larmore1990} for ekstreme skjeve fordelinger.
+\end{enumerate}
+
+% =========================================================================
+% VI. KONKLUSJON
+% =========================================================================
+\newpage
+\section{Konklusjon}
+Vi har formulert det matematiske grunnlaget og evaluert den eksperimentelle ytelsen til Delta-Kanonisk Huffman (DCH) for tapsfri videostrømming og kompresjonsbasert anomalideteksjon. Ved å kombinere modulær temporal differansekoding i $\mathbb{Z}_{256}$, EMA-glattet histogramminne, lengdebegrenset kanonisk Huffman-koding med eksakt heltalls-Kraft-budsjett, 10-bits LUT-dekoding og kompakt prefikskodet tabell-delta oppnås opptil $88\dc 9~\%$ reduksjon i tabell-overhead ($14\dc 0~\%$--$37\dc 8~\%$ på naturvideoer) og kompresjonsrater på $2\dc 13\times$--$6\dc 68\times$ ved $26\dc 5$--$39\dc 6$~FPS i ren Python~3, med null CRC32-feil over 540~testbilder. Samtidig gir variasjoner i entropi, tabell-delta og pakkestørrelse et transparent, tolkbart og treningsfritt signal som presist fanger både brå naturfenomener (lynblinket i \texttt{03\_solnedgang\_hav}) og harde sceneskift.
+
+% =========================================================================
+% REFERANSER
+% =========================================================================
+\begin{thebibliography}{9}
+
+\bibitem{shannon1948}
+C.~E. Shannon, ``A mathematical theory of communication,'' \emph{Bell Syst. Tech. J.}, vol.~27, no.~3, pp.~379--423, Jul. 1948.
+
+\bibitem{huffman1952}
+D.~A. Huffman, ``A method for the construction of minimum-redundancy codes,'' \emph{Proc. IRE}, vol.~40, no.~9, pp.~1098--1101, Sep. 1952.
+
+\bibitem{kraft1949}
+L.~G. Kraft, ``A device for quantizing, grouping, and coding amplitude-modulated pulses,'' M.S. thesis, Dept. Elect. Eng., Massachusetts Inst. Technol., Cambridge, MA, USA, 1949.
+
+\bibitem{mcmillan1956}
+B.~McMillan, ``Two inequalities implied by unique decipherability,'' \emph{IRE Trans. Inf. Theory}, vol.~2, no.~4, pp.~115--116, Dec. 1956.
+
+\bibitem{schwartz1964}
+E.~S. Schwartz and B.~Kallick, ``Generating a canonical prefix encoding,'' \emph{Commun. ACM}, vol.~7, no.~3, pp.~166--169, Mar. 1964.
+
+\bibitem{larmore1990}
+L.~L. Larmore and D.~S. Hirschberg, ``A fast algorithm for optimal length-limited Huffman codes,'' \emph{J. ACM}, vol.~37, no.~3, pp.~464--473, Jul. 1990.
+
+\bibitem{moffat1997}
+A.~Moffat and A.~Turpin, ``On the implementation of minimum redundancy prefix codes,'' \emph{IEEE Trans. Commun.}, vol.~45, no.~10, pp.~1200--1207, Oct. 1997.
+
+\bibitem{kullback1951}
+S.~Kullback and R.~A. Leibler, ``On information and sufficiency,'' \emph{Ann. Math. Statist.}, vol.~22, no.~1, pp.~79--86, Mar. 1951.
+
+\bibitem{cover2006}
+T.~M. Cover and J.~A. Thomas, \emph{Elements of Information Theory}, 2nd~ed.\hskip 1em plus 0.5em minus 0.4em\relax Hoboken, NJ, USA: Wiley-Interscience, 2006.
+
+\end{thebibliography}
+
+% =========================================================================
+% TABELLER (ETTER REFERANSER)
+% =========================================================================
+\clearpage
+\onecolumn
+
+\begin{center}
+  {\large\bfseries\scshape Tabeller}
+  \vspace{2pt}
+  \hrule height 0.6pt
+\end{center}
+\vspace{4pt}
+\begingroup
+\renewcommand{\arraystretch}{0.88}
+\captionsetup[table]{skip=2pt,font=scriptsize}
+
+% --- TABELL I & II side ved side ---
+\noindent
+\begin{minipage}[t]{0.525\textwidth}
+  \centering
+  \captionof{table}{Binær DHVF-header (28~byte, Big-Endian {\normalfont\scriptsize\texttt{>4sIHHBBIHII}})}
+  \label{tab:dhvf}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}ccll@{}}
+    \toprule
+    \textbf{Offset} & \textbf{B} & \textbf{Felt (type)} & \textbf{Beskrivelse} \\
+    \midrule
+    0--3   & 4 & \texttt{magic} (\texttt{4s}) & Fast signatur \texttt{b\char34 DHVF\char34} \\
+    4--7   & 4 & \texttt{frame\_id} (\texttt{u32}) & Løpende bildenummer $t$ \\
+    8--9   & 2 & \texttt{width} (\texttt{u16}) & Bildebredde $W$ (std.\ 128) \\
+    10--11 & 2 & \texttt{height} (\texttt{u16}) & Bildehøyde $H$ (std.\ 96) \\
+    12     & 1 & \texttt{channels} (\texttt{u8}) & $1$ = gråtone, $3$ = RGB \\
+    13     & 1 & \texttt{flags} (\texttt{u8}) & b0--1: modus; b2: \texttt{tdiff} \\
+    14--17 & 4 & \texttt{orig\_crc32} (\texttt{u32}) & IEEE CRC32 av råbilde $I_t$ \\
+    18--19 & 2 & \texttt{delta\_len} (\texttt{u16}) & Lengde $D_t \in [0, 128]$~B \\
+    20--23 & 4 & \texttt{bit\_count} (\texttt{u32}) & Eksakt antall databit $B_t$ \\
+    24--27 & 4 & \texttt{comp\_len} (\texttt{u32}) & $\lceil B_t / 8 \rceil$ komprimerte bytes \\
+    \midrule
+    \multicolumn{4}{@{}l@{}}{\tiny TCP-ramming prefikser 4~B (\texttt{>I}) foran offset~0; deretter \texttt{delta\_payload} og \texttt{compressed\_data}.} \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.45\textwidth}
+  \centering
+  \captionof{table}{Prefikskoder i delta-oppdatering ({\normalfont\scriptsize\texttt{encode\_delta\_lengths}})}
+  \label{tab:delta_codes}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{Komponent} & \textbf{Verdi / intervall} & \textbf{Bitkode} & \textbf{Bit} \\
+    \midrule
+    Teller & $m \in \{1, \dots, 256\}$ & 8-bit $(m-1)$ & 8 \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{Symbol-gap\\$g_k = s_k - s_{k-1} - 1$}}
+      & $0 \le g_k < 4$ & \texttt{0} + 2-bit $g_k$ & 3 \\
+      & $4 \le g_k < 20$ & \texttt{10} + 4-bit $(g_k-4)$ & 6 \\
+      & $20 \le g_k \le 255$ & \texttt{11} + 8-bit $g_k$ & 10 \\
+    \midrule
+    \multirow{5}{*}{\shortstack[l]{Lengde-delta\\$d_k = L_t - L_{t-1}$}}
+      & $d_k = +1$ & \texttt{00} & 2 \\
+      & $d_k = -1$ & \texttt{01} & 2 \\
+      & $d_k = +2$ & \texttt{100} & 3 \\
+      & $d_k = -2$ & \texttt{101} & 3 \\
+      & $|d_k| \ge 3$ & \texttt{11} + 4-bit $L_t(s_k)$ & 6 \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}
+
+\vspace{5pt}
+
+% --- TABELL III ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{Regler for statistisk anomali- og endringsdeteksjon ({\normalfont\scriptsize\texttt{detect\_change\_events}})}
+  \label{tab:anomaly_rules}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{7pt}
+  \begin{tabular}{@{}cllc@{}}
+    \toprule
+    \textbf{\#} & \textbf{Etikett} & \textbf{Utløsningsbetingelse} & \textbf{Bidrag til alvorlighet $S_t$} \\
+    \midrule
+    1 & \texttt{Starttabell} & $t = 0$ & $+1\dc 5$ \\
+    2 & \texttt{Full tabell (128B)} & $m_t^\star = 2$ (\texttt{MODE\_FULL\_TABLE}) & $+3\dc 0$ \\
+    3 & \texttt{Stor $\Delta$-payload} & $D_t \ge \tau_d \;\land\; D_t > 0$ & $+D_t / \max(1, \mu_d)$ \\
+    4 & \texttt{Mange $\Delta$-symboler}$^\dagger$ & $c_t \ge \tau_c \;\land\; c_t > 0$ & $+c_t / \max(1, \mu_c)$ \\
+    5 & \texttt{Sceneskift / Størrelseshopp} & $t > 0 \;\land\; W_t / \max(1, W_{t-1}) \ge 1\dc 65 \;\land\; (W_t - W_{t-1}) \ge 1\,500$~B & $+1\dc 4 \cdot W_t / \max(1, W_{t-1})$ \\
+    \bottomrule
+    \multicolumn{4}{@{}l@{}}{\tiny $^\dagger$Etiketten legges til kun dersom regel~3 ikke allerede er utløst; bidraget til $S_t$ summeres alltid. Maks to etiketter vises i \texttt{reason}.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{5pt}
+
+% --- TABELL IV ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{Komplett ytelsesevaluering over lokal TCP ($T=90$ bilder, $128\times 96$ RGB $= 3\,317\,760$~B rådata, $\alpha = 0\dc 35$, full tabell $= 11\,520$~B)}
+  \label{tab:results}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lrrrrrrrrccrr@{}}
+    \toprule
+    \textbf{Forhåndsinnstilling} &
+    \textbf{$H_{\text{rå}}$} &
+    \textbf{$H_{\Delta t}$} &
+    \textbf{$\bar{L}$} &
+    \textbf{$\bar{L}-H$} &
+    \textbf{Wire (B)} &
+    \textbf{Rate} &
+    \textbf{Rate$_{\text{rå}}$} &
+    \textbf{$\Delta$-tabell (spart)} &
+    \textbf{K / D / F} &
+    \textbf{Spikes} &
+    \textbf{Enc/Dec} &
+    \textbf{FPS} \\
+    \midrule
+    \texttt{natur\_nordlys}    & 6\dc 84 & 3\dc 67 & 3\dc 73 & +0\dc 061 & 1\,557\,073 & \textbf{2\dc 13$\times$} & 1\dc 16$\times$ & 8\,388~B ($-$27\dc 2~\%) & 0 / 86 / 4  & 12 & 15\dc 2 / 17\dc 7 & 30\dc 2 \\
+    \texttt{natur\_fossefall}  & 6\dc 93 & 3\dc 25 & 3\dc 30 & +0\dc 052 & 1\,381\,509 & \textbf{2\dc 40$\times$} & 1\dc 14$\times$ & 9\,911~B ($-$14\dc 0~\%) & 0 / 66 / 24 & 30 & 16\dc 2 / 18\dc 7 & 28\dc 4 \\
+    \texttt{natur\_solnedgang} & 7\dc 02 & 3\dc 58 & 3\dc 61 & +0\dc 032 & 1\,508\,406 & \textbf{2\dc 20$\times$} & 1\dc 13$\times$ & 7\,165~B ($-$37\dc 8~\%) & 0 / 84 / 6  & 11 & 16\dc 4 / 21\dc 2 & 26\dc 5 \\
+    \midrule
+    \texttt{dynamisk} (test)   & 3\dc 51 & 0\dc 86 & 1\dc 46 & +0\dc 601 & 609\,050    & \textbf{5\dc 45$\times$} & 2\dc 24$\times$ & 1\,895~B ($-$83\dc 6~\%) & 2 / 88 / 0  & 14 & 14\dc 2 / 13\dc 2 & 36\dc 0 \\
+    \texttt{rolig} (test)      & 4\dc 24 & 0\dc 44 & 1\dc 19 & +0\dc 750 & 496\,444    & \textbf{6\dc 68$\times$} & 1\dc 87$\times$ & 1\,274~B ($-$88\dc 9~\%) & 21 / 69 / 0 & 15 & 12\dc 0 / 13\dc 0 & 39\dc 6 \\
+    \texttt{stress} (test)     & 4\dc 76 & 2\dc 97 & 3\dc 39 & +0\dc 417 & 1\,410\,443 & \textbf{2\dc 35$\times$} & 1\dc 65$\times$ & 2\,669~B ($-$76\dc 8~\%) & 25 / 57 / 8 & 15 & 12\dc 9 / 15\dc 2 & 32\dc 6 \\
+    \bottomrule
+    \multicolumn{13}{@{}l@{}}{\tiny Enheter: $H$, $\bar{L}$ i bit/symbol; Enc/Dec i ms/bilde; K/D/F = \texttt{KEEP\_PREV} / \texttt{DELTA\_UPDATE} / \texttt{FULL\_TABLE}. Alle 540 bilder: Kraft-sum $= 1\dc 000000$, CRC32-feil $= 0$.} \\
+    \multicolumn{13}{@{}l@{}}{\tiny Full enkeltbilde-Huffman total wire (inkl.\ 2\,520~B header): \texttt{nordlys} 1\,557\,849~B, \texttt{fossefall} 1\,376\,995~B, \texttt{solnedgang} 1\,506\,298~B, \texttt{dynamisk} 611\,982~B, \texttt{rolig} 505\,766~B, \texttt{stress} 1\,405\,806~B.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{5pt}
+
+% --- TABELL V ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{EMA-stabilitetssveip ($\alpha \in [0\dc 00, 0\dc 90]$) på {\normalfont\scriptsize\texttt{natur\_solnedgang}} og {\normalfont\scriptsize\texttt{dynamisk}} ($T=90$ bilder)}
+  \label{tab:ema_sweep}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{4.6pt}
+  \begin{tabular}{@{}c|rrrrrc|rrrrrc@{}}
+    \toprule
+    & \multicolumn{6}{c|}{\textbf{\texttt{natur\_solnedgang} ($H = 3\dc 582$~b/sym)}}
+    & \multicolumn{6}{c}{\textbf{\texttt{dynamisk} ($H = 0\dc 856$~b/sym)}} \\
+    \textbf{$\alpha$} & \textbf{$\Delta$-tab (B)} & \textbf{Spart} & \textbf{Endr.} & \textbf{$\bar{L}-H$} & \textbf{Wire (B)} & \textbf{K/D/F}
+                      & \textbf{$\Delta$-tab (B)} & \textbf{Spart} & \textbf{Endr.} & \textbf{$\bar{L}-H$} & \textbf{Wire (B)} & \textbf{K/D/F} \\
+    \midrule
+    0\dc 00 & 9\,111 & 20\dc 9~\% & 140\dc 1 & +0\dc 017 & 1\,503\,889 & 0/84/6 & 1\,920 & 83\dc 3~\% & 16\dc 9 & +0\dc 585 & 602\,428 & 4/86/0 \\
+    0\dc 15 & 8\,646 & 24\dc 9~\% & 133\dc 3 & +0\dc 022 & 1\,505\,734 & 0/83/7 & 1\,975 & 82\dc 9~\% & 17\dc 6 & +0\dc 591 & 604\,749 & 5/85/0 \\
+    \textbf{0\dc 35} & \textbf{7\,165} & \textbf{37\dc 8~\%} & \textbf{105\dc 9} & \textbf{+0\dc 032} & \textbf{1\,508\,406} & \textbf{0/84/6}
+                     & \textbf{1\,895} & \textbf{83\dc 6~\%} & \textbf{16\dc 8} & \textbf{+0\dc 601} & \textbf{609\,050} & \textbf{2/88/0} \\
+    0\dc 55 & 5\,986 & 48\dc 0~\% & 82\dc 8  & +0\dc 053 & 1\,515\,808 & 0/86/4 & 1\,720 & 85\dc 1~\% & 15\dc 1 & +0\dc 613 & 613\,595 & 3/87/0 \\
+    0\dc 75 & 4\,820 & 58\dc 2~\% & 60\dc 7  & +0\dc 102 & 1\,535\,033 & 0/87/3 & 1\,567 & 86\dc 4~\% & 14\dc 0 & +0\dc 633 & 621\,902 & 7/83/0 \\
+    0\dc 90 & 3\,746 & 67\dc 5~\% & 44\dc 6  & +0\dc 248 & 1\,594\,384 & 1/88/1 & 1\,254 & 89\dc 1~\% & 11\dc 1 & +0\dc 688 & 644\,435 & 19/71/0 \\
+    \bottomrule
+    \multicolumn{13}{@{}l@{}}{\tiny Uthevet rad ($\alpha=0\dc 35$) er standardinnstillingen i \texttt{main.py}. «Endr.» angir gjennomsnittlig antall endrede symboler $|\Delta S_t|$ per bilde.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{5pt}
+
+% --- TABELL VI & VII side ved side ---
+\noindent
+\begin{minipage}[t]{0.575\textwidth}
+  \centering
+  \captionof{table}{Utvalgte topp-anomalier ($t > 0$) rangert på alvorlighet $S_t$}
+  \label{tab:events}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.4pt}
+  \begin{tabular}{@{}lcrrrrrl@{}}
+    \toprule
+    \textbf{Preset} & \textbf{$t$} & \textbf{$D_t$} & \textbf{$c_t$} & \textbf{$W_t$ (B)} & \textbf{$H$} & \textbf{$S_t$} & \textbf{Utløst årsak} \\
+    \midrule
+    \multirow{4}{*}{\texttt{solnedgang}}
+      & 1  & 128 & 239 & 19\,053 & 3\dc 57 & 6\dc 91 & Full tabell + Stor $\Delta$ \\
+      & \textbf{54} & \textbf{128} & \textbf{223} & \textbf{25\,999} & \textbf{5\dc 44} & \textbf{6\dc 76} & \textbf{Lynblink (Full + $\Delta$)} \\
+      & 55 & 128 & 223 & 23\,126 & 4\dc 75 & 6\dc 76 & Full tabell + Stor $\Delta$ \\
+      & 56 & 124 & 182 & 23\,218 & 4\dc 92 & 3\dc 31 & Stor $\Delta$-payload \\
+    \midrule
+    \multirow{3}{*}{\texttt{dynamisk}}
+      & \textbf{60} & \textbf{55} & \textbf{47} & \textbf{22\,153} & \textbf{4\dc 36} & \textbf{10\dc 37} & \textbf{Sceneskift + Stor $\Delta$} \\
+      & \textbf{30} & \textbf{39} & \textbf{30} & \textbf{24\,136} & \textbf{4\dc 56} & \textbf{9\dc 98}  & \textbf{Sceneskift + Stor $\Delta$} \\
+      & 61 & 52 & 47 & 7\,266  & 0\dc 96 & 5\dc 33 & Stor $\Delta$-payload \\
+    \midrule
+    \multirow{3}{*}{\texttt{nordlys}}
+      & 1  & 128 & 249 & 18\,006 & 3\dc 47 & 7\dc 11 & Full tabell + Stor $\Delta$ \\
+      & 48 & 122 & 138 & 18\,328 & 3\dc 88 & 2\dc 83 & Stor $\Delta$-payload \\
+      & 71 & 126 & 118 & 16\,920 & 3\dc 57 & 2\dc 65 & Stor $\Delta$-payload \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.40\textwidth}
+  \centering
+  \captionof{table}{Tidskompleksitet per bilde ($N = W H C$, $|\Sigma| = 256$)}
+  \label{tab:complexity}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.8pt}
+  \begin{tabular}{@{}lcl@{}}
+    \toprule
+    \textbf{Operasjon} & \textbf{Tid} & \textbf{Merknad} \\
+    \midrule
+    Temporal / invers diff & $O(N)$ & Bytevis $\bmod\ 256$ \\
+    Histogram + EMA & $O(N + |\Sigma|)$ & 256 telleceller \\
+    Min-Heap Huffman & $O(|\Sigma|\log|\Sigma|)$ & Egen heap \\
+    Kraft-begrensning & $O(|\Sigma|\log|\Sigma|)$ & Stabil merge-sort \\
+    Kanonisk + LUT & $O(|\Sigma| + 2^{10})$ & $1\,024$ celler \\
+    Delta-kode / -dekode & $O(|\Sigma|)$ & Kun $m$ endringer \\
+    Bitstrøm-koding & $O(N)$ & 32-bit batching \\
+    LUT-dekoding & $O(N)$ forv. & $\le O(N L_{\max})$ maks \\
+    CRC32-kontroll & $O(N)$ & \texttt{zlib.crc32} \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}
+\endgroup
+
+% =========================================================================
+% FIGURER (ETTER TABELLER OG REFERANSER)
+% =========================================================================
+\clearpage
+
+\begin{center}
+  {\large\bfseries\scshape Figurer}
+  \vspace{2pt}
+  \hrule height 0.6pt
+\end{center}
+\vspace{8pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.90\textwidth]{../diagrams/01_pipeline_architecture.png}
+  \captionof{figure}{End-to-end matematisk pipeline og TCP-arkitektur for Delta-Kanonisk Huffman (DCH). Servernoden utfører temporal differansekoding i $\mathbb{Z}_{256}$, EMA-glatting, lengdebegrenset Huffman-trebygging, delta-koding og kostnadsstyrt modusvalg før DHVF-pakken sendes over lokal TCP (\texttt{127.0.0.1}). Klientnoden synkroniserer $L_t$, verifiserer Kraft-summen, dekoder via 10-bits LUT, rekonstruerer $\hat{I}_t$ tapsfritt og kontrollerer CRC32 før per-bilde telemetri sendes til anomalidetektoren.}
+  \label{fig:pipeline}
+\end{minipage}
+
+\vfill
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.90\textwidth]{../diagrams/02_packet_and_delta_bitformat.png}
+  \captionof{figure}{Binær DHVF-pakkestruktur og bit-pakket delta-format. Øverst: 4-byte TCP-lengdeprefiks etterfulgt av 28-byte big-endian header, variabel \texttt{delta\_payload} ($0\text{--}128$~B) og komprimert bildedata, med bitfelt for \texttt{flags}. Nederst: prefiksfrie bitmønstre for symbol-gap $g_k$ og lengde-delta $d_k$, samt et regneeksempel der tre symbolendringer pakkes til 30~databit ($4$~byte, $96\dc 9~\%$ mindre enn 128~B full tabell).}
+  \label{fig:packet}
+\end{minipage}
+\vspace*{4pt}
+
+\clearpage
+
+\vspace*{\fill}
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{../diagrams/03_temporal_entropy_reduction.png}
+  \captionof{figure}{Effekt av tapsfri temporal differansekoding $R_t[i] = (I_t[i] - I_{t-1}[i]) \bmod 256$. \textbf{(A)}~Rolig bilde ($t=30$, \texttt{03\_solnedgang\_hav}): entropien faller fra $7\dc 01$ til $3\dc 51$~b/sym med $45\dc 4~\%$ eksakte nullresidualer ($r=0$). \textbf{(B)}~Lynblink-anomali ($t=54$): andelen $r=0$ faller til $29\dc 9~\%$ og bredere haler øker entropien med $+1\dc 94$~b/sym til $5\dc 44$~b/sym. \textbf{(C)}~Gjennomsnittlig Shannon-entropi og resulterende kompresjonsrate over 90~bilder med og uten temporal differanse.}
+  \label{fig:temporal}
+\end{minipage}
+
+\vspace{26pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{../diagrams/04_canonical_huffman_and_lut.png}
+  \captionof{figure}{Lengdebegrenset kanonisk Huffman-kode og 10-bits LUT-dekoding. \textbf{(A)}~Ekte kodelengder $L_t(s)$ kartlagt til signert residual $[-128, 127]$ for rolig bilde ($t=30$) og lynblink ($t=54$) i \texttt{03\_solnedgang\_hav}, samt differansen $\Delta L_{54}(s) = L_{54}(s) - L_{53}(s)$ ($223$ endrede symboler, eksakt Kraft-sum $= 1\dc 000000$). \textbf{(B)}~Skjematisk illustrasjon av kanonisk kodetildeling~\eqref{eq:canonical} og direkte prefiksutvidelse til oppslagstabell med $O(1)$ hurtigsti for $L_s \le 10$ og bitvis fallback for $11 \le L_s \le 15$.}
+  \label{fig:canonical}
+\end{minipage}
+\vspace*{\fill}
+
+\clearpage
+
+\vspace*{\fill}
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.91\textwidth]{../diagrams/05_anomaly_detection_solnedgang.png}
+  \captionof{figure}{Ekte TCP-telemetri og anomalideteksjon på \texttt{03\_solnedgang\_hav} ($90$~bilder, $128\times 96$ RGB, $\alpha = 0\dc 35$, $0$~CRC32-feil). Rødrosa bånd markerer automatisk detekterte endrings-highlights. \textbf{(1)}~Total TCP-pakkestørrelse $W_t$ med markant hopp ved lynblinket ($t=54$, $25\dc 4$~KB, $S_{54}=6\dc 76$). \textbf{(2)}~Huffman $\Delta$-tabell-payload med adaptiv terskel $\tau_d = 94\dc 0$~B og antall endrede symboler $|\Delta S_t|$. \textbf{(3)}~Shannon-entropi $H(X_t)$ mot faktisk snitt-kodelengde $\bar{L}_t$ (redundans $+0\dc 032$~b/sym). \textbf{Nederst:} Faktiske dekodede videobilder for $t=30$, $t=53$, $t=54$ (lynblink) samt forsterket $L_\infty$-piksel-diff-kart mellom $t=53$ og $t=54$.}
+  \label{fig:anomaly}
+\end{minipage}
+
+\vspace{20pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{../diagrams/06_preset_comparison_and_ema.png}
+  \captionof{figure}{Ytelsessammenligning, EMA-stabilitetsanalyse og teoretisk optimalitet. \textbf{(A)}~Total tabell-overhead over 90~bilder for full 128-byte tabell ($11\dc 25$~KB) mot Delta-Huffman ($-14\dc 0~\%$ til $-83\dc 6~\%$). \textbf{(B)}~EMA $\alpha$-sveip ($\alpha \in [0\dc 00, 0\dc 90]$) som illustrerer avveiningen mellom redusert $\Delta$-tabellstørrelse og økt KL-divergens-gap $\bar{L} - H(X)$. \textbf{(C)}~Empirisk verifikasjon av Shannons kildekodingsteorem~\eqref{eq:shannon_bound} over 360~enkeltbilder, inkludert det nedre gulvet $\bar{L} \ge 1$~bit/symbol når $H(X) < 1$.}
+  \label{fig:comparison}
+\end{minipage}
+\vspace*{\fill}
+
+\end{document}
