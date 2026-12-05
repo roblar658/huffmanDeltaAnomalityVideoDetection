@@ -1,0 +1,773 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+% XeTeX / Tectonic UTF-8 + IEEE Times-compatible typography (reproducible OpenType)
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+  ]
+  \setsansfont{texgyreheros}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+    Scale = MatchLowercase,
+  ]
+  \setmonofont{texgyrecursor}[
+    Extension = .otf,
+    UprightFont = *-regular,
+    BoldFont = *-bold,
+    ItalicFont = *-italic,
+    BoldItalicFont = *-bolditalic,
+    Scale = 0.86,
+  ]
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{newtxtext}
+\fi
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{caption}
+\usepackage[hidelinks,
+  pdftitle={Delta-Canonical Huffman Coding (DCH) for Lossless Video Streaming and Compression-Based Anomaly Detection},
+  pdfauthor={Gemini, AI made by Google},
+  pdfsubject={IEEE Technical Report: Mathematical Formulation and Experimental Evaluation of DCH}
+]{hyperref}
+
+% Standard IEEE caption styles (override babel english defaults)
+\addto\captionsenglish{%
+  \renewcommand{\figurename}{Fig.}%
+  \renewcommand{\tablename}{TABLE}%
+}
+\renewcommand{\figurename}{Fig.}
+\renewcommand{\tablename}{TABLE}
+\captionsetup[figure]{font=footnotesize,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=false}
+\captionsetup[table]{font=footnotesize,labelfont=sc,labelsep=newline,justification=centering,textfont=sc}
+\emergencystretch=1.4em
+
+% Theorem & lemma environments
+\newtheoremstyle{ieeestyle}{4pt}{4pt}{\itshape}{}{\bfseries}{.}{0.5em}{}
+\theoremstyle{ieeestyle}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+
+% Subtle border color around dark-themed figures on white paper
+\definecolor{figborder}{HTML}{2D3F63}
+\definecolor{hdrgray}{HTML}{475569}
+
+% Subtle manuscript running header/footer
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\fontsize{7.5}{9}\selectfont\color{hdrgray}\textit{IEEE Technical Report --- Delta-Canonical Huffman Video Streaming \& Anomaly Detection}}
+\fancyhead[R]{\fontsize{7.5}{9}\selectfont\color{hdrgray}Gemini, AI made by Google}
+\fancyfoot[C]{\fontsize{8}{10}\selectfont\color{hdrgray}\thepage}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\fontsize{8}{10}\selectfont\color{hdrgray}\thepage}
+}
+
+\newcommand{\framedfig}[2][1.0\textwidth]{%
+  \fboxsep=1.5pt\fboxrule=0.6pt%
+  \textcolor{figborder}{\fbox{\includegraphics[width=#1]{#2}}}%
+}
+
+\hyphenation{Huff-man ca-non-i-cal code-length code-lengths a-nom-a-ly de-tec-tion stream-ing re-sid-u-al}
+
+\begin{document}
+
+\title{Delta-Canonical Huffman Coding (DCH)\\for Lossless Video Streaming and\\Compression-Based Anomaly Detection}
+
+\author{%
+  \IEEEauthorblockN{Gemini}
+  \IEEEauthorblockA{\textit{AI made by Google}\\
+  Technical Report and Mathematical Documentation\\
+  Repository: \url{https://github.com/roblar658/huffmanDeltaAnomalityVideoDetection}\\
+  December 2026}
+}
+
+\maketitle
+\thispagestyle{firstpage}
+
+% =========================================================================
+% ABSTRACT & INDEX TERMS
+% =========================================================================
+\begin{abstract}
+This paper presents the mathematical formulation, binary protocol architecture, and experimental evaluation of \emph{Delta-Canonical Huffman (DCH)} coding, a strictly lossless video streaming and compression-based anomaly detection system implemented in pure Python~3 with zero external dependencies. Rather than transmitting a full Huffman codebook (128~bytes) for every video frame, DCH combines modular temporal differential coding in $\mathbb{Z}_{256}$, exponential moving average (EMA) histogram smoothing with attenuated memory for inactive symbols, length-limited canonical Huffman construction ($L_{\max}=15$~bits) governed by an exact integer Kraft budget ($W=2^{15}=32{,}768$), and bit-packed prefix coding of only the modified code lengths ($\Delta L_t$). A cost-driven mode selector minimizes total per-frame payload among keeping the previous table (0~B), transmitting a delta update, or falling back to a full 128-byte table over a local TCP connection carrying a 28-byte DHVF header and end-to-end CRC32 integrity verification. Subsequent fluctuations in table delta size, changed symbol count, and packet size are exploited by an adaptive statistical detector to localize abrupt visual anomalies such as lightning flashes and scene cuts. Evaluation across 540~frames spanning three AI-generated nature videos and three synthetic test scenes ($128\times 96$ RGB) demonstrates 0~CRC32 errors, exact Kraft tightness $\sum 2^{-L_s}=1.000000$ on every frame, entropy reduction up to 89.7\%, compression ratios from 2.13$\times$ to 6.68$\times$, table-overhead savings of 14.0\%--37.8\% on natural video and 76.8\%--88.9\% on synthetic scenes, and 26.5--39.6~FPS throughput over TCP in pure Python~3.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Canonical Huffman coding, delta encoding, lossless video compression, Kraft--McMillan inequality, Shannon entropy, Kullback--Leibler divergence, anomaly detection, lookup table (LUT).
+\end{IEEEkeywords}
+
+% =========================================================================
+% I. INTRODUCTION
+% =========================================================================
+\section{Introduction}
+Lossless entropy coding for video streams faces a fundamental tradeoff between \emph{adaptivity} and \emph{side information}. A static Huffman code~\cite{huffman1952} incurs zero codebook overhead during playback, yet suffers notable coding redundancy whenever the scene content, illumination, or motion statistics shift. Conversely, building and transmitting a fresh optimal codebook per frame keeps the image payload close to the Shannon entropy bound~\cite{shannon1948}, but repeatedly pays full table-serialization overhead on every frame.
+
+An illuminating byproduct of adaptive entropy coding is that the adaptation cost itself acts as a sensitive indicator of structural change in the underlying signal. During calm, predictable video intervals, the inter-frame residual distribution remains sharply concentrated around zero, so both the residual entropy $H(X_t)$ and the code-length variation $\Delta L_t = L_t - L_{t-1}$ stay small. When an abrupt event occurs --- such as a lightning bolt over the ocean, an aurora burst, or a hard scene cut --- the empirical symbol distribution broadens instantaneously. The resulting simultaneous spikes in Shannon entropy, table-delta payload, count of modified symbols, and transmitted wire size enable transparent, training-free \emph{compression-based anomaly detection}.
+
+This report documents the mathematical foundation and empirical performance of the \emph{Delta-Canonical Huffman (DCH)} system in the repository \texttt{huffmanDeltaAnomalityVideoDetection}. Our main contributions are:
+\begin{enumerate}
+  \item A self-contained, strictly lossless DCH codec in pure Python~3 featuring a custom binary min-heap (\texttt{CustomMinHeap}) and stable merge-sort (\texttt{custom\_merge\_sort}) without third-party dependencies.
+  \item Exact length limiting ($L_{\max}=15$~bits) using an integer Kraft budget ($W = 2^{15}$), paired with deterministic canonical codebook generation~\cite{schwartz1964} and an $O(1)$ 10-bit direct lookup table (LUT) decoder.
+  \item A compact prefix-coded delta bitstream for per-frame code-length updates, regularized via EMA histogram smoothing and governed by a cost-optimal three-way mode selector.
+  \item An adaptive threshold-based anomaly and change detector with additive severity scoring and $L_\infty$ pixel-difference maps, evaluated over live local TCP streaming across six video sources.
+\end{enumerate}
+
+Following manuscript submission conventions, all tables (Tables~\ref{tab:dhvf}--\ref{tab:complexity}) and figures (Figs.~\ref{fig:pipeline}--\ref{fig:comparison}) are placed in dedicated sections after the reference list.
+
+% =========================================================================
+% II. SYSTEM ARCHITECTURE AND BINARY PROTOCOL
+% =========================================================================
+\section{System Architecture and Binary Protocol}
+The system is structured as a synchronized client--server streaming pipeline over local TCP loopback (\texttt{127.0.0.1}) with \texttt{TCP\_NODELAY} enabled to avoid Nagle buffering latency (Fig.~\ref{fig:pipeline}). The codebase comprises four modules: \texttt{codec/huffman\_delta.py} (codec), \texttt{codec/protocol.py} (wire packet framing and temporal differencing), \texttt{network/stream\_nodes.py} (TCP session, telemetry, and anomaly detector), and \texttt{gui/app.py} (two-phase Tkinter interface).
+
+\subsection{Server and Client Nodes}
+For each incoming frame $I_t$, the server node (\texttt{DeltaHuffmanStreamSession}) first computes an IEEE~802.3 checksum $\mathrm{CRC32}(I_t)$ over the uncompressed bytes, applies optional temporal differencing, updates the EMA histogram, constructs a candidate canonical codebook, selects the minimum-cost update mode, and transmits a framed binary DHVF packet over the TCP socket.
+
+The client node runs in a dedicated receiver thread (\texttt{HuffmanTCPClient}). It reads one complete length-prefixed TCP message, parses the header, synchronizes its local code-length vector $L_t$ from \texttt{delta\_payload} alone, enforces the Kraft--McMillan inequality~\cite{kraft1949,mcmillan1956}, decodes the bitstream using a 10-bit LUT, inverts temporal differencing to recover $\hat{I}_t$, and checks $\mathrm{CRC32}(\hat{I}_t)$ against \texttt{orig\_crc32}.
+
+\subsection{Two-Phase User Interface}
+The Tkinter application implements a clean two-phase workflow. In \emph{Phase~1}, only the streaming video is displayed (original server frame alongside decoded client frame, upscaled $3\times$ to $384\times 288$) with no distracting charts or numerical readouts. Once transmission finishes, the window automatically transitions to \emph{Phase~2}, presenting three clickable time-series plots shaded with rose anomaly bands, side-by-side frame inspection (original, decoded, or amplified pixel-diff map), and a \texttt{Topp:} dropdown menu ranked by the largest detected events.
+
+\subsection{Binary DHVF Packet Structure}
+Each TCP message is prefixed with a 4-byte unsigned integer length (\texttt{>I}), followed by a DHVF (\emph{Delta Huffman Video Frame}) packet in big-endian byte order packed via \texttt{>4sIHHBBIHII} (Fig.~\ref{fig:packet}). The fixed 28-byte header is detailed in Table~\ref{tab:dhvf}. The \texttt{flags} byte at offset~13 packs the update mode into bits~0--1 (\texttt{mask = 0x03}) and the temporal-differencing flag into bit~2 (\texttt{0x04}). Total packet size recorded as \texttt{total\_wire\_bytes} (excluding the 4-byte TCP framing prefix) is
+\begin{equation}
+  W_t = 28 + D_t + \left\lceil \frac{B_t}{8} \right\rceil \quad [\text{bytes}],
+  \label{eq:wire}
+\end{equation}
+where $D_t = |\texttt{delta\_payload}_t| \in [0, 128]$ is the table update payload and $B_t$ is the exact count of encoded data bits.
+
+% =========================================================================
+% III. MATHEMATICAL FORMULATION
+% =========================================================================
+\section{Mathematical Formulation}
+Let $\Sigma = \{0, 1, \dots, 255\}$ be the byte alphabet of size $|\Sigma| = 256$. A sequence of $T$ video frames with width $W$, height $H$, and $C \in \{1, 3\}$ color channels is represented as flat byte vectors $I_t \in \mathbb{Z}_{256}^{N}$ of length $N = W \cdot H \cdot C$ for $t \in \{0, 1, \dots, T-1\}$. At default resolution ($128\times 96$ RGB), $N = 36{,}864$~bytes per frame. When grayscale mode (\texttt{--gray}) is enabled, RGB pixels are converted using an integer Rec.~601 approximation:
+\begin{equation}
+  Y_p = \left\lfloor \frac{77 R_p + 150 G_p + 29 B_p}{256} \right\rfloor.
+  \label{eq:gray}
+\end{equation}
+
+\subsection{Lossless Temporal Differential Coding in $\mathbb{Z}_{256}$}
+For $t = 0$ (or when \texttt{--no-temporal} is specified), the encoder sets $R_0 = I_0$. For $t \ge 1$, the modular inter-frame residual is computed bytewise in the cyclic group $(\mathbb{Z}_{256}, +)$:
+\begin{equation}
+  R_t[i] = \bigl(I_t[i] - I_{t-1}[i]\bigr) \bmod 256, \quad i \in \{0, \dots, N-1\}.
+  \label{eq:tdiff_enc}
+\end{equation}
+At the client, the frame is reconstructed by the inverse group operation:
+\begin{equation}
+  \hat{I}_t[i] = \bigl(\hat{I}_{t-1}[i] + R_t[i]\bigr) \bmod 256.
+  \label{eq:tdiff_dec}
+\end{equation}
+
+\begin{theorem}[Exact Invertibility]
+  Provided $R_t$ is entropy-decoded losslessly for all $t \ge 0$, $\hat{I}_t = I_t$ holds bit-for-bit for every $t \in \{0, \dots, T-1\}$ without requiring an expanded symbol alphabet or sign bit.
+\end{theorem}
+\begin{proof}
+  In the base case $t = 0$, $R_0 = I_0$ is transmitted verbatim, yielding $\hat{I}_0 = R_0 = I_0$. Assume inductively that $\hat{I}_{t-1}[i] = I_{t-1}[i]$ for all $i$. Substituting~\eqref{eq:tdiff_enc} into~\eqref{eq:tdiff_dec} in $\mathbb{Z}_{256}$ yields
+  \begin{equation*}
+    \hat{I}_t[i] \equiv I_{t-1}[i] + \bigl(I_t[i] - I_{t-1}[i]\bigr) \equiv I_t[i] \pmod{256}.
+  \end{equation*}
+  Because both $\hat{I}_t[i]$ and $I_t[i]$ belong to the canonical residue set $\{0, \dots, 255\}$, it follows that $\hat{I}_t[i] = I_t[i]$.
+\end{proof}
+
+A key advantage of~\eqref{eq:tdiff_enc} is that small negative pixel changes ($-1, -2, -3$) wrap modulo~256 to symbols $255, 254, 253$. Because Huffman coding is invariant to symbol permutations, these wrapped symbols receive short codewords symmetric to $+1, +2, +3$. For visualization (Figs.~\ref{fig:temporal} and~\ref{fig:canonical}), $s \in [128, 255]$ is mapped to signed residual $r = s - 256 \in [-128, -1]$.
+
+\subsection{Empirical Histogram and EMA Smoothing}
+The exact empirical histogram of residual frame $R_t$ is
+\begin{equation}
+  h_t(s) = \sum_{i=0}^{N-1} \mathbf{1}\bigl[R_t[i] = s\bigr], \qquad \sum_{s=0}^{255} h_t(s) = N.
+  \label{eq:hist}
+\end{equation}
+Constructing a fresh Huffman tree solely from $h_t$ minimizes single-frame payload bits, but small stochastic fluctuations among rare symbols cause rapid ``flickering'' in tree topology and inflate table-delta size. Consequently, the encoder maintains an exponential moving average (EMA) histogram parameterized by stability $\alpha \in [0, 0.95]$ (default $\alpha = 0.35$):
+\begin{equation}
+  \tilde{h}_0(s) = h_0(s), \qquad \tilde{h}_t(s) = \alpha \tilde{h}_{t-1}(s) + (1-\alpha) h_t(s).
+  \label{eq:ema}
+\end{equation}
+Setting $\alpha = 0$ recovers unsmoothed single-frame histograms. Defining the attenuated dormant weight $r_t(s) = \operatorname{round}(0.25\,\tilde{h}_t(s))$, the integer weights $w_t(s)$ supplied to the Huffman builder are assigned piecewise:
+\begin{equation}
+  w_t(s) =
+  \begin{cases}
+    \max\bigl(1, \operatorname{round}(\tilde{h}_t(s))\bigr), & h_t(s) > 0, \\[2pt]
+    r_t(s), & h_t(s) = 0 \land r_t(s) \ge 2, \\[2pt]
+    0, & \text{otherwise}.
+  \end{cases}
+  \label{eq:weights}
+\end{equation}
+The first branch guarantees that every symbol occurring in $R_t$ receives a strictly positive weight and thus a valid codeword ($L_t(s) \ge 1$). The second branch preserves weak memory ($0.25\,\tilde{h}_t(s)$) for recently observed symbols so they are not repeatedly evicted and reinserted on alternating frames.
+
+\subsection{Shannon Entropy, Cross-Entropy, and KL Divergence}
+Given the empirical probability mass function $p_t(s) = h_t(s)/N$, the Shannon entropy~\cite{shannon1948} (in bits per symbol) is
+\begin{equation}
+  H(X_t) = -\sum_{s:\,p_t(s) > 0} p_t(s)\log_2 p_t(s) \in [0, 8].
+  \label{eq:entropy}
+\end{equation}
+The achieved mean codeword length under length vector $L_t$ is
+\begin{equation}
+  \bar{L}_t = \frac{1}{N} \sum_{s=0}^{255} h_t(s) L_t(s) = \sum_{s=0}^{255} p_t(s) L_t(s).
+  \label{eq:avglen}
+\end{equation}
+By Shannon's source coding theorem~\cite{shannon1948,cover2006} together with the symbolwise constraint $L_t(s) \ge 1$, an optimal prefix-free code satisfies
+\begin{equation}
+  \max\bigl(1,\, H(X_t)\bigr) \le \bar{L}_t < H(X_t) + 1.
+  \label{eq:shannon_bound}
+\end{equation}
+Whenever $p_t(0) \to 1$ in highly static scenes, $H(X_t)$ may fall well below $1$~bit/symbol, whereas $\bar{L}_t \ge 1$ imposes a strict lower floor on symbol-by-symbol Huffman coding.
+
+When the codebook is derived from the EMA-smoothed distribution $q_t(s) = w_t(s) / \sum_{j=0}^{255} w_t(j)$ rather than $p_t(s)$, the expected code length closely tracks the cross-entropy~\cite{kullback1951,cover2006}:
+\begin{equation}
+  \bar{L}_t \approx H(p_t, q_t) = H(p_t) + D_{\mathrm{KL}}(p_t \Vert q_t),
+  \label{eq:crossentropy}
+\end{equation}
+where the Kullback--Leibler (KL) divergence is
+\begin{equation}
+  D_{\mathrm{KL}}(p_t \Vert q_t) = \sum_{s:\,p_t(s) > 0} p_t(s) \log_2 \frac{p_t(s)}{q_t(s)} \ge 0.
+  \label{eq:kldiv}
+\end{equation}
+Equation~\eqref{eq:crossentropy} provides a direct information-theoretic interpretation of $\alpha$: increasing $\alpha$ suppresses table churn ($D_t$), at the expense of distributional lag $D_{\mathrm{KL}}(p_t \Vert q_t) > 0$ when frame statistics evolve rapidly.
+
+\subsection{Length-Limited Huffman and Integer Kraft Budget}
+The Huffman tree is constructed via iterative merging in a custom binary min-heap (\texttt{CustomMinHeap}), whose entries are tuples $(\text{weight}, \text{height}, \text{node\_id})$. Breaking equal-weight ties by minimum subtree height lowers both peak depth and codeword length variance, while \texttt{node\_id} guarantees strict determinism. Leaf depths are extracted with an iterative stack traversal to avoid recursion limits.
+
+So that each code length fits within 4~bits ($0 \dots 15$, with $0$ denoting an inactive symbol), all active lengths must satisfy $1 \le L_s \le L_{\max} = 15$ (degenerate single-symbol frames receive $L_s = 1$). Every uniquely decodable binary prefix code must obey the Kraft--McMillan inequality~\cite{kraft1949,mcmillan1956}:
+\begin{equation}
+  \sum_{s:\,L_s > 0} 2^{-L_s} \le 1.
+  \label{eq:kraft}
+\end{equation}
+Rather than the heavier package-merge algorithm~\cite{larmore1990}, DCH employs a fast, deterministic integer-budget adjustment. Multiplying~\eqref{eq:kraft} by $W = 2^{L_{\max}} = 2^{15} = 32{,}768$ eliminates all floating-point rounding error:
+\begin{equation}
+  K = \sum_{s:\,L_s > 0} 2^{15 - L_s} \le W = 32{,}768.
+  \label{eq:kraft_int}
+\end{equation}
+If the unrestricted tree has $\max_s L_s > 15$, lengths are first clamped via $L_s \leftarrow \min(L_s, 15)$ (which typically induces overflow $K > W$), and active symbols are sorted in ascending weight order using a custom stable \texttt{custom\_merge\_sort}.
+
+\begin{lemma}[Exact Integer Updates of $K$]
+  Incrementing a code length $L_s < 15$ via $L_s \leftarrow L_s + 1$ alters the integer Kraft sum by
+  \begin{equation}
+    \Delta K_{+} = 2^{15-(L_s+1)} - 2^{15-L_s} = -2^{15-(L_s+1)}.
+    \label{eq:dk_inc}
+  \end{equation}
+  Decrementing a code length $L_s > 1$ via $L_s \leftarrow L_s - 1$ alters it by
+  \begin{equation}
+    \Delta K_{-} = 2^{15-(L_s-1)} - 2^{15-L_s} = +2^{15-L_s}.
+    \label{eq:dk_dec}
+  \end{equation}
+\end{lemma}
+\begin{proof}
+  Both identities follow immediately from $2^{m+1} - 2^m = 2^m$ with $m = 15 - (L_s + 1)$ and $m = 15 - L_s$, respectively.
+\end{proof}
+
+Two greedy adjustment passes follow:
+\begin{itemize}
+  \item \emph{Pass~1 ($K > W$):} Iterate through active symbols in \emph{ascending} weight order (rarest first) and increment $L_s \leftarrow L_s + 1$ whenever $L_s < 15$ until $K \le W$. Since $|\Sigma| = 256 \le 2^{15}$, termination with a valid code is guaranteed.
+  \item \emph{Pass~2 ($K < W$):} Iterate in \emph{descending} weight order (most frequent first) and shorten $L_s \leftarrow L_s - 1$ whenever $L_s > 1$ and $K + 2^{15-L_s} \le W$, reclaiming any slack Kraft capacity.
+\end{itemize}
+The client independently verifies $\sum_{L_s>0} 2^{-L_s} \le 1 + 10^{-9}$ after every table update and rejects invalid payloads.
+
+\subsection{Canonical Codebook and $O(1)$ 10-Bit LUT Decoding}
+In canonical Huffman coding~\cite{schwartz1964,moffat1997}, the tree structure need not be transmitted; the length vector $L_t = (L_t(0), \dots, L_t(255))$ uniquely determines every codeword. Let $n_b = |\{s \in \Sigma : L_t(s) = b\}|$ (\texttt{bl\_count[b]}) for $b \in \{1, \dots, 15\}$, with $n_0 = 0$. The starting code $c_0[b]$ (\texttt{first\_code[b]}) is given recursively by
+\begin{equation}
+  c_0[0] = 0, \qquad c_0[b] = \bigl(c_0[b-1] + n_{b-1}\bigr) \cdot 2.
+  \label{eq:canonical}
+\end{equation}
+For each bit length $b$, symbols with $L_t(s) = b$ are assigned consecutive integers $c_0[b], c_0[b]+1, \dots, c_0[b]+n_b-1$ in ascending symbol order $s = 0, 1, \dots, 255$.
+
+For fast decoding in pure Python~3, \texttt{CanonicalCodebook} constructs two parallel lookup tables (\texttt{lut\_sym}, \texttt{lut\_len}) of size $2^{10} = 1{,}024$ (\texttt{LUT\_BITS = 10}, Fig.~\ref{fig:canonical}). Every symbol $s$ with canonical code $c$ and length $l \le 10$ populates the entire prefix range
+\begin{equation}
+  k \in \bigl[c \cdot 2^{10-l},\; (c+1)\cdot 2^{10-l} - 1\bigr]
+  \label{eq:lut_span}
+\end{equation}
+with $\texttt{lut\_sym}[k] = s$ and $\texttt{lut\_len}[k] = l$. During decoding, the next 10~bits are inspected (\texttt{peek}) without advancing the buffer:
+\begin{itemize}
+  \item If $\texttt{lut\_len}[\texttt{peek}] = l > 0$, the decoder emits $\texttt{lut\_sym}[\texttt{peek}]$ in $O(1)$ time and consumes $l$~bits.
+  \item If $\texttt{lut\_len}[\texttt{peek}] = 0$ ($11 \le L_s \le 15$), a canonical fallback loop consumes 1~bit at a time until $0 \le \text{code} - c_0[b] < n_b$, indexing directly into \texttt{ordered\_syms}~\cite{moffat1997} (at most 15~bit steps).
+\end{itemize}
+On the encoder side, the bit buffer flushes in 32-bit chunks whenever \texttt{nbits >= 32}, keeping integer operations $O(1)$ by avoiding arbitrary-precision big-integer growth.
+
+\subsection{Bit-Packed Delta Coding of Code Lengths}
+Between frames $t-1$ and $t$, the encoder identifies the ordered set of symbols whose code lengths changed:
+\begin{equation}
+  \Delta S_t = \bigl\{s \in \Sigma : L_t(s) \neq L_{t-1}(s)\bigr\} = \{s_1 < \dots < s_m\}.
+  \label{eq:delta_set}
+\end{equation}
+When $m = |\Delta S_t| > 0$, \texttt{encode\_delta\_lengths} emits an 8-bit count $(m - 1)$ supporting $m \in [1, 256]$. For each change $k = 1, \dots, m$, the symbol gap $g_k = s_k - s_{k-1} - 1$ (with $s_0 = -1$) and length delta $d_k = L_t(s_k) - L_{t-1}(s_k)$ are encoded using the prefix-free bit codes in Table~\ref{tab:delta_codes}. Total delta payload size is
+\begin{equation}
+  D_t^{\mathrm{delta}} = \left\lceil \frac{1}{8}\left(8 + \sum_{k=1}^{m} \bigl(b_{\mathrm{gap}}(g_k) + b_{\mathrm{diff}}(d_k)\bigr)\right) \right\rceil \quad [\text{bytes}].
+  \label{eq:delta_bytes}
+\end{equation}
+By contrast, a packed 4-bit full table (\texttt{pack\_full\_lengths}) always occupies $D^{\mathrm{full}} = 256 \cdot 4 / 8 = 128$~bytes (1,024~bits).
+
+\emph{Worked Example (Fig.~\ref{fig:packet}):} Consider three changed symbols: $(s_1=2:\; 4\to 5)$, $(s_2=5:\; 6\to 5)$, and $(s_3=18:\; 0\to 9)$. This yields $(m-1)=2$ (8~bits), $(g_1=2, d_1=+1) \mapsto \texttt{010\,00}$ (5~bits), $(g_2=2, d_2=-1) \mapsto \texttt{010\,01}$ (5~bits), and $(g_3=12, d_3=+9) \mapsto \texttt{101000\,111001}$ (12~bits). The total is $30$~data bits $+ 2$~pad bits $= 4$~bytes --- a $96.9\%$ reduction relative to a 128-byte full table.
+
+\subsection{Cost-Driven Mode Selection per Frame}
+For every frame $t \ge 1$, the encoder evaluates exact total byte cost (excluding the constant 28-byte header) across up to three valid update modes:
+\begin{align}
+  C_{\mathrm{keep}}  &= \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_{t-1}(s) \right\rceil, \label{eq:ckeep} \\
+  C_{\mathrm{delta}} &= D_t^{\mathrm{delta}} + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil, \label{eq:cdelta} \\
+  C_{\mathrm{full}}  &= 128 + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil, \label{eq:cfull}
+\end{align}
+where \texttt{MODE\_KEEP\_PREV} ($m=0$) is admissible only if the previous codebook covers all symbols present in the current frame:
+\begin{equation}
+  \forall s \in \Sigma:\quad h_t(s) > 0 \implies L_{t-1}(s) > 0.
+  \label{eq:keep_valid}
+\end{equation}
+The selected mode minimizes total cost:
+\begin{equation}
+  m_t^\star = \arg\min_{m \in \mathcal{M}_{\mathrm{valid}}(t)} C_m,
+  \label{eq:mode_opt}
+\end{equation}
+breaking ties deterministically in favor of \texttt{KEEP\_PREV} ($0$), then \texttt{DELTA\_UPDATE} ($1$) whenever $D_t^{\mathrm{delta}} \le 128$, and otherwise \texttt{FULL\_TABLE} ($2$). For the initial frame $t = 0$, \texttt{DELTA\_UPDATE} is chosen if $D_0^{\mathrm{delta}} < 128$, else \texttt{FULL\_TABLE}.
+
+\subsection{Statistical Anomaly and Change Detection}
+After streaming completes, \texttt{detect\_\allowbreak change\_\allowbreak events} analyzes the per-frame time series of delta payload $D_t$, changed symbol count $c_t = |\Delta S_t|$, and total wire size $W_t$. To prevent the initial keyframe ($t = 0$) from skewing baseline statistics, population mean and standard deviation are computed over the tail $\mathcal{T} = \{1, \dots, T-1\}$ (for $T > 2$, $M = |\mathcal{T}|$):
+\begin{align}
+  \mu_d &= \frac{1}{M}\sum_{t \in \mathcal{T}} D_t, &
+  \sigma_d &= \sqrt{\frac{1}{M}\sum_{t \in \mathcal{T}} (D_t - \mu_d)^2}, \label{eq:stat_d} \\
+  \mu_c &= \frac{1}{M}\sum_{t \in \mathcal{T}} c_t, &
+  \sigma_c &= \sqrt{\frac{1}{M}\sum_{t \in \mathcal{T}} (c_t - \mu_c)^2}. \label{eq:stat_c}
+\end{align}
+Adaptive thresholds incorporate lower floors to suppress spurious triggers on nearly static sequences:
+\begin{align}
+  \tau_d &= \max\bigl(18.0,\; \mu_d + 0.95\,\sigma_d\bigr), \label{eq:taud} \\
+  \tau_c &= \max\bigl(14.0,\; \mu_c + 0.95\,\sigma_c\bigr). \label{eq:tauc}
+\end{align}
+Each frame $t$ is tested against five independent rules summarized in Table~\ref{tab:anomaly_rules}. Whenever at least one rule fires, a \texttt{ChangeEvent} is emitted with additive severity score $S_t$. In the GUI's \texttt{Topp:} menu, events are sorted lexicographically by $(D_t, S_t, c_t)$.
+
+For spatial visualization, \texttt{frames\_diff\_to\_ppm} generates a pixelwise change map using the $L_\infty$ norm across RGB channels:
+\begin{equation}
+  d_p = \lVert I_t(p) - I_{t-1}(p) \rVert_\infty = \max_{c \in \{R,G,B\}} |I_{t,c}(p) - I_{t-1,c}(p)|.
+  \label{eq:linf}
+\end{equation}
+Unchanged pixels ($d_p = 0$) are dimmed to $\lfloor I_t(p)/8 \rfloor$, while changed pixels ($d_p > 0$) are mapped to an amplified heat color $\bigl(\min(255, 64+3 d_p),\; \min(255, 2 d_p),\; 28\bigr)$.
+
+\subsection{Asymptotic Complexity}
+Table~\ref{tab:complexity} details per-frame time complexity. Because both $|\Sigma| = 256$ and the LUT size $2^{10} = 1{,}024$ are fixed constants, encoding and expected decoding scale linearly in frame byte count, $O(N)$, with an $O(|\Sigma|\log|\Sigma|)$ constant per-frame cost for tree building and Kraft limiting.
+
+% =========================================================================
+% IV. EXPERIMENTAL SETUP AND RESULTS
+% =========================================================================
+\section{Experimental Setup and Results}
+All experiments were executed in Python~3.13.14 on Windows~11 over live local TCP loopback using default parameters $W=128$, $H=96$, $C=3$ ($N = 36{,}864$~bytes/frame), $T = 90$~frames per clip ($3{,}317{,}760$~bytes $= 3{,}240.0$~KB raw), and $\alpha = 0.35$. The full-table baseline incurs $90 \times 128 = 11{,}520$~bytes ($11.25$~KB) of codebook overhead per clip.
+
+Evaluation spans all six built-in video presets:
+\begin{itemize}
+  \item \emph{Three AI-generated nature videos} (\texttt{.dhclip}, lossless): \texttt{natur\_nordlys} (aurora borealis over a Norwegian fjord), \texttt{natur\_fossefall} (waterfall in a Nordic spruce forest), and \texttt{natur\_solnedgang} (ocean sunset with storm clouds and a lightning flash).
+  \item \emph{Three procedural test scenes}: \texttt{dynamisk} (motion with hard scene cuts at $t=30$ and $t=60$), \texttt{rolig} (calm, minimal motion), and \texttt{stress} (high entropy with frequent scene cuts).
+\end{itemize}
+
+\subsection{Compression Ratio and Temporal Entropy Reduction}
+Comprehensive results are reported in Table~\ref{tab:results} and plotted in Fig.~\ref{fig:temporal}. Temporal differential coding is the primary driver of overall compression:
+\begin{itemize}
+  \item On the nature videos, mean Shannon entropy drops from $6.84$--$7.02$~b/sym to $3.25$--$3.67$~b/sym (a $46.4\%$--$53.1\%$ reduction), roughly doubling compression ratios from $1.13\times$--$1.16\times$ to $2.13\times$--$2.40\times$.
+  \item On the synthetic scenes, entropy falls from $3.51$ to $0.86$~b/sym on \texttt{dynamisk} ($5.45\times$) and from $4.24$ to $0.44$~b/sym on \texttt{rolig} ($6.68\times$, an $89.7\%$ entropy reduction).
+\end{itemize}
+Across all $6 \times 90 = 540$ transmitted frames, \textbf{0~CRC32 errors} occurred, and the Kraft sum equaled exactly $1.000000$ on every frame. Effective end-to-end throughput in pure Python~3 (including synchronous TCP round-trips) ranged from $26.5$~FPS (\texttt{natur\_solnedgang}) to $39.6$~FPS (\texttt{rolig}), comfortably exceeding the GUI's default $15$~FPS playback target.
+
+\subsection{Table-Overhead Savings and Mode Distribution}
+As shown in Table~\ref{tab:results} and Fig.~\ref{fig:comparison}A, DCH reduces table overhead on every single preset:
+\begin{itemize}
+  \item \emph{Nature videos:} \texttt{natur\_solnedgang} saves 4,355~B ($37.8\%$), \texttt{natur\_nordlys} saves 3,132~B ($27.2\%$), and the texture-rich \texttt{natur\_fossefall} saves 1,609~B ($14.0\%$, automatically falling back to 128~B \texttt{FULL\_TABLE} on 24~frames because an average of $129.3$ of 256~symbols change length per frame).
+  \item \emph{Synthetic scenes:} \texttt{rolig} saves 10,246~B ($88.9\%$, 21~zero-byte \texttt{KEEP\_PREV} frames), \texttt{dynamisk} saves 9,625~B ($83.6\%$, zero full-table resets), and \texttt{stress} saves 8,851~B ($76.8\%$, 25~\texttt{KEEP\_PREV} frames between abrupt cuts).
+\end{itemize}
+In total transmitted TCP bytes, DCH ($\alpha=0.35$) outperforms single-frame full-table Huffman on \texttt{natur\_nordlys} ($-$776~B), \texttt{dynamisk} ($-$2,932~B), and \texttt{rolig} ($-$9,322~B). On \texttt{natur\_solnedgang} ($+$2,108~B, $+0.14\%$), \texttt{natur\_fossefall} ($+$4,514~B, $+0.33\%$), and \texttt{stress} ($+$4,637~B, $+0.33\%$), total wire size is marginally higher due to the EMA lag characterized in~\eqref{eq:crossentropy}.
+
+\subsection{EMA Stability Sweep ($\alpha$ Analysis)}
+To quantify the tradeoff between codebook stability and KL divergence, $\alpha$ was swept across $\{0.00, 0.15, 0.35, 0.55, 0.75, 0.90\}$ on \texttt{natur\_solnedgang} and \texttt{dynamisk} (Table~\ref{tab:ema_sweep}, Fig.~\ref{fig:comparison}B).
+
+On \texttt{natur\_solnedgang}, table overhead decreases monotonically from 9,111~B ($\alpha=0.00$, $140.1$~changed symbols/frame) to 7,165~B ($\alpha=0.35$) and 3,746~B ($\alpha=0.90$, saving $67.5\%$ versus full tables). Concurrently, coding redundancy $\bar{L} - H(X)$ rises nonlinearly from $+0.017$~b/sym ($\alpha=0.00$) via $+0.032$~b/sym ($\alpha=0.35$) to $+0.248$~b/sym ($\alpha=0.90$). Without smoothing ($\alpha=0.00$), DCH transmits 1,503,889~B total --- 2,409~B \emph{less} than pure single-frame full-table Huffman (1,506,298~B). The default $\alpha = 0.35$ represents a favorable operating point, cutting table noise substantially (sharpening anomaly contrast) for only $+0.016$~b/sym of extra data payload.
+
+On \texttt{dynamisk}, zero-byte \texttt{KEEP\_PREV} reuse grows from 4~frames ($\alpha=0.00$) to 19~frames ($\alpha=0.90$), driving table overhead down to just 1,254~B ($89.1\%$ saved).
+
+\subsection{Verification Against Shannon's Source Coding Theorem}
+Fig.~\ref{fig:comparison}C plots $(H(X_t), \bar{L}_t)$ across 360~individual frames spanning four presets. Every point satisfies the theoretical band $\max(1, H) \le \bar{L}_t < H + 1$. On the three nature videos ($H \in [2.7, 7.1]$~b/sym), average redundancy is merely $+0.032$ to $+0.061$~b/sym ($0.9\%$--$1.7\%$ above Shannon entropy). On \texttt{dynamisk} ($H=0.856$) and \texttt{rolig} ($H=0.438$), the gap widens to $+0.601$ and $+0.750$~b/sym --- a direct empirical demonstration of the $L_s \ge 1$ symbolwise floor in~\eqref{eq:shannon_bound}.
+
+\subsection{Anomaly Detection Case Studies}
+Table~\ref{tab:events} lists the highest-severity detected events ($t > 0$) on \texttt{natur\_solnedgang}, \texttt{dynamisk}, and \texttt{natur\_nordlys}.
+
+\emph{1) Lightning Flash in \texttt{03\_solnedgang\_hav} (Fig.~\ref{fig:anomaly}):} During calm playback ($t = 30$), $45.4\%$ of residual bytes equal zero ($H = 3.51$~b/sym, $W_{30} = 16.0$~KB, $D_{30} = 81$~B). At the lightning strike ($t = 54$), the zero-residual share drops to $29.9\%$, entropy surges by $+1.94$~b/sym to $5.44$~b/sym, wire size jumps from $15.7$~KB ($t=53$) to $25.4$~KB (25,999~B), and $223$ of $256$~symbols alter code length (Fig.~\ref{fig:canonical}A). This triggers \texttt{FULL\_TABLE} ($128$~B) with severity $S_{54} = 6.76$. Afterglow frames ($t = 55$--$58$) form a coherent highlight band before reverting cleanly to baseline. The $L_\infty$ diff map in Fig.~\ref{fig:anomaly} pinpoints the lightning bolt, seabirds, and illuminated sea reflection.
+
+\emph{2) Scene Cuts in \texttt{dynamisk}:} The hard cuts at $t = 30$ ($W_{30} = 24{,}136$~B, $H = 4.56$~b/sym) and $t = 60$ ($W_{60} = 22{,}153$~B, $H = 4.36$~b/sym) trigger both the delta threshold and the packet-size jump rule ($W_t/W_{t-1} \ge 1.65$), ranking strictly first and second with $S_{60} = 10.37$ and $S_{30} = 9.98$.
+
+\emph{3) Startup Transient ($t = 1$--$3$):} All nature clips report high severity at $t = 1$ ($S_1 = 6.91$--$7.11$), caused by the transition from raw pixels at $t=0$ ($H \approx 7.0$~b/sym) to temporal residuals at $t=1$ ($H \approx 3.5$~b/sym) while EMA state $\tilde{h}_0$ retains the raw initial frame.
+
+\subsection{Unit and Integration Verification}
+The automated suite \texttt{test\_codec.py} passed all checks with zero failures:
+\begin{itemize}
+  \item Fibonacci-weighted worst-case length limiting ($L_{\max}=15$, Kraft sum $1.000000$).
+  \item Boundary cases for 0 and 1 active symbol.
+  \item 200 randomized delta encode/decode round-trip transitions.
+  \item 120-frame end-to-end TCP stream with temporal diff ($2.84\times$, table 2,236 vs.\ 15,360~B) and without ($1.75\times$, table 1,977 vs.\ 15,360~B).
+  \item Automatic highlight detection on \texttt{dynamisk} confirming detections at $t=30$ and $t=60$.
+\end{itemize}
+
+% =========================================================================
+% V. DISCUSSION AND LIMITATIONS
+% =========================================================================
+\section{Discussion and Limitations}
+While DCH achieves tight compression and interpretable anomaly detection with minimal complexity, five limitations merit attention:
+
+\begin{enumerate}
+  \item \emph{Low-entropy symbolwise redundancy:} On \texttt{rolig} ($H = 0.44$~b/sym), the prefix constraint $L_s \ge 1$ produces over $170\%$ relative overhead above Shannon entropy. Pairing temporal differencing with zero run-length encoding (RLE), block coding, or range asymmetric numeral systems (rANS) would eliminate the 1-bit floor.
+  \item \emph{EMA initialization at $t = 1$:} Because $R_0 = I_0$ contains raw pixels whereas $R_1$ contains residuals, $\tilde{h}_0 = h_0$ biases the first 2--3~frames. Resetting EMA history at $t = 1$ when \texttt{temporal\_diff = True} would reduce both startup table overhead and transient highlight spikes.
+  \item \emph{Batch vs.\ online detection:} Thresholds $\tau_d$ and $\tau_c$ in~\eqref{eq:taud}--\eqref{eq:tauc} are computed globally post-stream. Continuous surveillance deployments should replace them with a causal sliding window (e.g., last $K$ frames or a robust median/MAD estimator).
+  \item \emph{Error propagation over lossy links:} Both differential codebook synchronization ($L_{t-1} \to L_t$) and temporal differencing ($I_{t-1} \to I_t$) assume reliable, ordered delivery. TCP guarantees this; adapting DCH to UDP/RTP would require periodic refresh keyframes (\texttt{MODE\_FULL\_TABLE} with \texttt{tdiff = 0}).
+  \item \emph{Heuristic vs.\ optimal length limiting:} The two-pass integer Kraft adjustment is simple and achieved exact $K = W$ in every test, yet unlike package-merge~\cite{larmore1990} it does not provide a global minimum-redundancy proof for arbitrary pathological weight distributions.
+\end{enumerate}
+
+\newpage
+% =========================================================================
+% VI. CONCLUSION
+% =========================================================================
+\section{Conclusion}
+We have presented the mathematical foundation and empirical evaluation of Delta-Canonical Huffman (DCH) coding for lossless video streaming and compression-based anomaly detection. By combining modular temporal differencing in $\mathbb{Z}_{256}$, EMA-smoothed histogram memory, length-limited canonical Huffman trees with an exact integer Kraft budget, 10-bit LUT decoding, and prefix-coded table deltas, DCH reduces table overhead by up to $88.9\%$ ($14.0\%$--$37.8\%$ on natural video) and achieves $2.13\times$--$6.68\times$ compression at $26.5$--$39.6$~FPS in pure Python~3, with zero CRC32 errors across 540~evaluated frames. Simultaneously, concurrent shifts in entropy, table delta, and wire size yield a transparent, interpretable, training-free signal that accurately captures both natural anomalies (the lightning strike in \texttt{03\_solnedgang\_hav}) and abrupt scene cuts.
+
+% =========================================================================
+% REFERENCES
+% =========================================================================
+\begin{thebibliography}{9}
+
+\bibitem{shannon1948}
+C.~E. Shannon, ``A mathematical theory of communication,'' \emph{Bell Syst. Tech. J.}, vol.~27, no.~3, pp.~379--423, Jul. 1948.
+
+\bibitem{huffman1952}
+D.~A. Huffman, ``A method for the construction of minimum-redundancy codes,'' \emph{Proc. IRE}, vol.~40, no.~9, pp.~1098--1101, Sep. 1952.
+
+\bibitem{kraft1949}
+L.~G. Kraft, ``A device for quantizing, grouping, and coding amplitude-modulated pulses,'' M.S. thesis, Dept. Elect. Eng., Massachusetts Inst. Technol., Cambridge, MA, USA, 1949.
+
+\bibitem{mcmillan1956}
+B.~McMillan, ``Two inequalities implied by unique decipherability,'' \emph{IRE Trans. Inf. Theory}, vol.~2, no.~4, pp.~115--116, Dec. 1956.
+
+\bibitem{schwartz1964}
+E.~S. Schwartz and B.~Kallick, ``Generating a canonical prefix encoding,'' \emph{Commun. ACM}, vol.~7, no.~3, pp.~166--169, Mar. 1964.
+
+\bibitem{larmore1990}
+L.~L. Larmore and D.~S. Hirschberg, ``A fast algorithm for optimal length-limited Huffman codes,'' \emph{J. ACM}, vol.~37, no.~3, pp.~464--473, Jul. 1990.
+
+\bibitem{moffat1997}
+A.~Moffat and A.~Turpin, ``On the implementation of minimum redundancy prefix codes,'' \emph{IEEE Trans. Commun.}, vol.~45, no.~10, pp.~1200--1207, Oct. 1997.
+
+\bibitem{kullback1951}
+S.~Kullback and R.~A. Leibler, ``On information and sufficiency,'' \emph{Ann. Math. Statist.}, vol.~22, no.~1, pp.~79--86, Mar. 1951.
+
+\bibitem{cover2006}
+T.~M. Cover and J.~A. Thomas, \emph{Elements of Information Theory}, 2nd~ed.\hskip 1em plus 0.5em minus 0.4em\relax Hoboken, NJ, USA: Wiley-Interscience, 2006.
+
+\end{thebibliography}
+
+% =========================================================================
+% TABLES (AFTER REFERENCES)
+% =========================================================================
+\clearpage
+\onecolumn
+
+\begin{center}
+  {\large\bfseries\scshape Tables}
+  \vspace{2pt}
+  \hrule height 0.6pt
+\end{center}
+\vspace{4pt}
+\begingroup
+\renewcommand{\arraystretch}{0.88}
+\captionsetup[table]{skip=2pt,font=scriptsize}
+
+% --- TABLE I & II side by side ---
+\noindent
+\begin{minipage}[t]{0.525\textwidth}
+  \centering
+  \captionof{table}{Binary DHVF Header (28~bytes, Big-Endian {\normalfont\scriptsize\texttt{>4sIHHBBIHII}})}
+  \label{tab:dhvf}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}ccll@{}}
+    \toprule
+    \textbf{Offset} & \textbf{B} & \textbf{Field (type)} & \textbf{Description} \\
+    \midrule
+    0--3   & 4 & \texttt{magic} (\texttt{4s}) & Fixed signature \texttt{b\char34 DHVF\char34} \\
+    4--7   & 4 & \texttt{frame\_id} (\texttt{u32}) & Sequential frame index $t$ \\
+    8--9   & 2 & \texttt{width} (\texttt{u16}) & Frame width $W$ (default 128) \\
+    10--11 & 2 & \texttt{height} (\texttt{u16}) & Frame height $H$ (default 96) \\
+    12     & 1 & \texttt{channels} (\texttt{u8}) & $1$ = grayscale, $3$ = RGB \\
+    13     & 1 & \texttt{flags} (\texttt{u8}) & b0--1: mode; b2: \texttt{tdiff} \\
+    14--17 & 4 & \texttt{orig\_crc32} (\texttt{u32}) & IEEE CRC32 of raw frame $I_t$ \\
+    18--19 & 2 & \texttt{delta\_len} (\texttt{u16}) & Payload length $D_t \in [0, 128]$~B \\
+    20--23 & 4 & \texttt{bit\_count} (\texttt{u32}) & Exact encoded data bits $B_t$ \\
+    24--27 & 4 & \texttt{comp\_len} (\texttt{u32}) & $\lceil B_t / 8 \rceil$ compressed bytes \\
+    \midrule
+    \multicolumn{4}{@{}l@{}}{\tiny TCP framing prepends 4~B (\texttt{>I}) before offset~0; followed by \texttt{delta\_payload} and \texttt{compressed\_data}.} \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.45\textwidth}
+  \centering
+  \captionof{table}{Prefix Codes in Delta Table Update ({\normalfont\scriptsize\texttt{encode\_delta\_lengths}})}
+  \label{tab:delta_codes}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{Component} & \textbf{Value / range} & \textbf{Bit code} & \textbf{Bits} \\
+    \midrule
+    Count & $m \in \{1, \dots, 256\}$ & 8-bit $(m-1)$ & 8 \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{Symbol gap\\$g_k = s_k - s_{k-1} - 1$}}
+      & $0 \le g_k < 4$ & \texttt{0} + 2-bit $g_k$ & 3 \\
+      & $4 \le g_k < 20$ & \texttt{10} + 4-bit $(g_k-4)$ & 6 \\
+      & $20 \le g_k \le 255$ & \texttt{11} + 8-bit $g_k$ & 10 \\
+    \midrule
+    \multirow{5}{*}{\shortstack[l]{Length delta\\$d_k = L_t - L_{t-1}$}}
+      & $d_k = +1$ & \texttt{00} & 2 \\
+      & $d_k = -1$ & \texttt{01} & 2 \\
+      & $d_k = +2$ & \texttt{100} & 3 \\
+      & $d_k = -2$ & \texttt{101} & 3 \\
+      & $|d_k| \ge 3$ & \texttt{11} + 4-bit $L_t(s_k)$ & 6 \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}
+
+\vspace{6pt}
+
+% --- TABLE III ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{Statistical Anomaly and Change Detection Rules ({\normalfont\scriptsize\texttt{detect\_change\_events}})}
+  \label{tab:anomaly_rules}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{7pt}
+  \begin{tabular}{@{}cllc@{}}
+    \toprule
+    \textbf{\#} & \textbf{Label (codebase reason)} & \textbf{Trigger condition} & \textbf{Severity contribution $S_t$} \\
+    \midrule
+    1 & Initial table (\texttt{Starttabell}) & $t = 0$ & $+1.5$ \\
+    2 & Full reset (\texttt{Full tabell (128B)}) & $m_t^\star = 2$ (\texttt{MODE\_FULL\_TABLE}) & $+3.0$ \\
+    3 & Large delta (\texttt{Stor $\Delta$-payload}) & $D_t \ge \tau_d \;\land\; D_t > 0$ & $+D_t / \max(1, \mu_d)$ \\
+    4 & Many symbols (\texttt{Mange $\Delta$-symboler})$^\dagger$ & $c_t \ge \tau_c \;\land\; c_t > 0$ & $+c_t / \max(1, \mu_c)$ \\
+    5 & Scene cut (\texttt{Sceneskift / Størrelseshopp}) & $t > 0 \;\land\; W_t / \max(1, W_{t-1}) \ge 1.65 \;\land\; (W_t - W_{t-1}) \ge 1{,}500$~B & $+1.4 \cdot W_t / \max(1, W_{t-1})$ \\
+    \bottomrule
+    \multicolumn{4}{@{}l@{}}{\tiny $^\dagger$Label is appended only if Rule~3 has not already fired; its contribution to $S_t$ is always accumulated. At most two labels are joined in \texttt{reason}.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{6pt}
+
+% --- TABLE IV ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{End-to-End Local TCP Evaluation ($T=90$ frames, $128\times 96$ RGB $= 3{,}317{,}760$~B raw, $\alpha = 0.35$, full table $= 11{,}520$~B)}
+  \label{tab:results}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.6pt}
+  \begin{tabular}{@{}lrrrrrrrrccrr@{}}
+    \toprule
+    \textbf{Preset} &
+    \textbf{$H_{\text{raw}}$} &
+    \textbf{$H_{\Delta t}$} &
+    \textbf{$\bar{L}$} &
+    \textbf{$\bar{L}-H$} &
+    \textbf{Wire (B)} &
+    \textbf{Ratio} &
+    \textbf{Ratio$_{\text{raw}}$} &
+    \textbf{$\Delta$-table (saved)} &
+    \textbf{K / D / F} &
+    \textbf{Spikes} &
+    \textbf{Enc/Dec} &
+    \textbf{FPS} \\
+    \midrule
+    \texttt{natur\_nordlys}    & 6.84 & 3.67 & 3.73 & +0.061 & 1,557,073 & \textbf{2.13$\times$} & 1.16$\times$ & 8,388~B ($-$27.2\%) & 0 / 86 / 4  & 12 & 15.2 / 17.7 & 30.2 \\
+    \texttt{natur\_fossefall}  & 6.93 & 3.25 & 3.30 & +0.052 & 1,381,509 & \textbf{2.40$\times$} & 1.14$\times$ & 9,911~B ($-$14.0\%) & 0 / 66 / 24 & 30 & 16.2 / 18.7 & 28.4 \\
+    \texttt{natur\_solnedgang} & 7.02 & 3.58 & 3.61 & +0.032 & 1,508,406 & \textbf{2.20$\times$} & 1.13$\times$ & 7,165~B ($-$37.8\%) & 0 / 84 / 6  & 11 & 16.4 / 21.2 & 26.5 \\
+    \midrule
+    \texttt{dynamisk} (synth.) & 3.51 & 0.86 & 1.46 & +0.601 & 609,050   & \textbf{5.45$\times$} & 2.24$\times$ & 1,895~B ($-$83.6\%) & 2 / 88 / 0  & 14 & 14.2 / 13.2 & 36.0 \\
+    \texttt{rolig} (synth.)    & 4.24 & 0.44 & 1.19 & +0.750 & 496,444   & \textbf{6.68$\times$} & 1.87$\times$ & 1,274~B ($-$88.9\%) & 21 / 69 / 0 & 15 & 12.0 / 13.0 & 39.6 \\
+    \texttt{stress} (synth.)   & 4.76 & 2.97 & 3.39 & +0.417 & 1,410,443 & \textbf{2.35$\times$} & 1.65$\times$ & 2,669~B ($-$76.8\%) & 25 / 57 / 8 & 15 & 12.9 / 15.2 & 32.6 \\
+    \bottomrule
+    \multicolumn{13}{@{}l@{}}{\tiny Units: $H$, $\bar{L}$ in bits/symbol; Enc/Dec in ms/frame; K/D/F = \texttt{KEEP\_PREV} / \texttt{DELTA\_UPDATE} / \texttt{FULL\_TABLE}. Across all 540 frames: Kraft sum $= 1.000000$, CRC32 errors $= 0$.} \\
+    \multicolumn{13}{@{}l@{}}{\tiny Single-frame full-table Huffman total wire (incl.\ 2,520~B headers): \texttt{nordlys} 1,557,849~B, \texttt{fossefall} 1,376,995~B, \texttt{solnedgang} 1,506,298~B, \texttt{dynamisk} 611,982~B, \texttt{rolig} 505,766~B, \texttt{stress} 1,405,806~B.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{6pt}
+
+% --- TABLE V ---
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \captionof{table}{EMA Stability Sweep ($\alpha \in [0.00, 0.90]$) on {\normalfont\scriptsize\texttt{natur\_solnedgang}} and {\normalfont\scriptsize\texttt{dynamisk}} ($T=90$ frames)}
+  \label{tab:ema_sweep}
+  \resizebox{\textwidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{4.6pt}
+  \begin{tabular}{@{}c|rrrrrc|rrrrrc@{}}
+    \toprule
+    & \multicolumn{6}{c|}{\textbf{\texttt{natur\_solnedgang} ($H = 3.582$~b/sym)}}
+    & \multicolumn{6}{c}{\textbf{\texttt{dynamisk} ($H = 0.856$~b/sym)}} \\
+    \textbf{$\alpha$} & \textbf{$\Delta$-tab (B)} & \textbf{Saved} & \textbf{Chg.} & \textbf{$\bar{L}-H$} & \textbf{Wire (B)} & \textbf{K/D/F}
+                      & \textbf{$\Delta$-tab (B)} & \textbf{Saved} & \textbf{Chg.} & \textbf{$\bar{L}-H$} & \textbf{Wire (B)} & \textbf{K/D/F} \\
+    \midrule
+    0.00 & 9,111 & 20.9\% & 140.1 & +0.017 & 1,503,889 & 0/84/6 & 1,920 & 83.3\% & 16.9 & +0.585 & 602,428 & 4/86/0 \\
+    0.15 & 8,646 & 24.9\% & 133.3 & +0.022 & 1,505,734 & 0/83/7 & 1,975 & 82.9\% & 17.6 & +0.591 & 604,749 & 5/85/0 \\
+    \textbf{0.35} & \textbf{7,165} & \textbf{37.8\%} & \textbf{105.9} & \textbf{+0.032} & \textbf{1,508,406} & \textbf{0/84/6}
+                  & \textbf{1,895} & \textbf{83.6\%} & \textbf{16.8} & \textbf{+0.601} & \textbf{609,050} & \textbf{2/88/0} \\
+    0.55 & 5,986 & 48.0\% & 82.8  & +0.053 & 1,515,808 & 0/86/4 & 1,720 & 85.1\% & 15.1 & +0.613 & 613,595 & 3/87/0 \\
+    0.75 & 4,820 & 58.2\% & 60.7  & +0.102 & 1,535,033 & 0/87/3 & 1,567 & 86.4\% & 14.0 & +0.633 & 621,902 & 7/83/0 \\
+    0.90 & 3,746 & 67.5\% & 44.6  & +0.248 & 1,594,384 & 1/88/1 & 1,254 & 89.1\% & 11.1 & +0.688 & 644,435 & 19/71/0 \\
+    \bottomrule
+    \multicolumn{13}{@{}l@{}}{\tiny Bold row ($\alpha=0.35$) denotes the default configuration in \texttt{main.py}. ``Chg.'' is the average count of changed symbols $|\Delta S_t|$ per frame.}
+  \end{tabular}}
+\end{minipage}
+
+\vspace{6pt}
+
+% --- TABLE VI & VII side by side ---
+\noindent
+\begin{minipage}[t]{0.575\textwidth}
+  \centering
+  \captionof{table}{Selected Top Anomalies ($t > 0$) Ranked by Severity $S_t$}
+  \label{tab:events}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.4pt}
+  \begin{tabular}{@{}lcrrrrrl@{}}
+    \toprule
+    \textbf{Preset} & \textbf{$t$} & \textbf{$D_t$} & \textbf{$c_t$} & \textbf{$W_t$ (B)} & \textbf{$H$} & \textbf{$S_t$} & \textbf{Triggered reason} \\
+    \midrule
+    \multirow{4}{*}{\texttt{solnedgang}}
+      & 1  & 128 & 239 & 19,053 & 3.57 & 6.91 & Full table + Large $\Delta$ \\
+      & \textbf{54} & \textbf{128} & \textbf{223} & \textbf{25,999} & \textbf{5.44} & \textbf{6.76} & \textbf{Lightning (Full + $\Delta$)} \\
+      & 55 & 128 & 223 & 23,126 & 4.75 & 6.76 & Full table + Large $\Delta$ \\
+      & 56 & 124 & 182 & 23,218 & 4.92 & 3.31 & Large $\Delta$-payload \\
+    \midrule
+    \multirow{3}{*}{\texttt{dynamisk}}
+      & \textbf{60} & \textbf{55} & \textbf{47} & \textbf{22,153} & \textbf{4.36} & \textbf{10.37} & \textbf{Scene cut + Large $\Delta$} \\
+      & \textbf{30} & \textbf{39} & \textbf{30} & \textbf{24,136} & \textbf{4.56} & \textbf{9.98}  & \textbf{Scene cut + Large $\Delta$} \\
+      & 61 & 52 & 47 & 7,266  & 0.96 & 5.33 & Large $\Delta$-payload \\
+    \midrule
+    \multirow{3}{*}{\texttt{nordlys}}
+      & 1  & 128 & 249 & 18,006 & 3.47 & 7.11 & Full table + Large $\Delta$ \\
+      & 48 & 122 & 138 & 18,328 & 3.88 & 2.83 & Large $\Delta$-payload \\
+      & 71 & 126 & 118 & 16,920 & 3.57 & 2.65 & Large $\Delta$-payload \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.40\textwidth}
+  \centering
+  \captionof{table}{Per-Frame Time Complexity ($N = W H C$, $|\Sigma| = 256$)}
+  \label{tab:complexity}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.8pt}
+  \begin{tabular}{@{}lcl@{}}
+    \toprule
+    \textbf{Stage} & \textbf{Time} & \textbf{Notes} \\
+    \midrule
+    Temporal / inverse diff & $O(N)$ & Bytewise $\bmod\ 256$ \\
+    Histogram + EMA & $O(N + |\Sigma|)$ & 256 counters \\
+    Min-heap Huffman & $O(|\Sigma|\log|\Sigma|)$ & Custom heap \\
+    Kraft limiting & $O(|\Sigma|\log|\Sigma|)$ & Stable merge-sort \\
+    Canonical + LUT & $O(|\Sigma| + 2^{10})$ & 1,024 entries \\
+    Delta encode / decode & $O(|\Sigma|)$ & Only $m$ changes \\
+    Bitstream encoding & $O(N)$ & 32-bit flushing \\
+    LUT decoding & $O(N)$ exp. & $\le O(N L_{\max})$ worst \\
+    CRC32 verification & $O(N)$ & \texttt{zlib.crc32} \\
+    \bottomrule
+  \end{tabular}}
+\end{minipage}
+\endgroup
+
+% =========================================================================
+% FIGURES (AFTER TABLES AND REFERENCES)
+% =========================================================================
+\clearpage
+
+\begin{center}
+  {\large\bfseries\scshape Figures}
+  \vspace{2pt}
+  \hrule height 0.6pt
+\end{center}
+\vspace{8pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.90\textwidth]{docs/diagrams_en/01_pipeline_architecture.png}
+  \captionof{figure}{End-to-end mathematical pipeline and TCP architecture for Delta-Canonical Huffman (DCH). The server performs temporal differencing in $\mathbb{Z}_{256}$, EMA smoothing, length-limited Huffman construction, delta coding, and cost-driven mode selection before transmitting a framed DHVF packet over local TCP (\texttt{127.0.0.1}). The client synchronizes $L_t$, verifies the Kraft sum, decodes via a 10-bit LUT, reconstructs $\hat{I}_t$ losslessly, and checks CRC32 before forwarding per-frame telemetry to the anomaly detector.}
+  \label{fig:pipeline}
+\end{minipage}
+
+\vfill
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.90\textwidth]{docs/diagrams_en/02_packet_and_delta_bitformat.png}
+  \captionof{figure}{Binary DHVF packet layout and bit-packed delta format. Top: 4-byte TCP length prefix followed by the 28-byte big-endian header, variable \texttt{delta\_payload} ($0\text{--}128$~B), and compressed image data, including the \texttt{flags} bitfield. Bottom: prefix-free codes for symbol gap $g_k$ and length delta $d_k$, alongside a worked example compressing three symbol updates into 30~data bits ($4$~bytes, $96.9\%$ smaller than a 128~B full table).}
+  \label{fig:packet}
+\end{minipage}
+\vspace*{4pt}
+
+\clearpage
+
+\vspace*{\fill}
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{docs/diagrams_en/03_temporal_entropy_reduction.png}
+  \captionof{figure}{Effect of lossless temporal differential coding $R_t[i] = (I_t[i] - I_{t-1}[i]) \bmod 256$. \textbf{(A)}~Calm frame ($t=30$, \texttt{03\_solnedgang\_hav}): entropy drops from $7.01$ to $3.51$~b/sym with $45.4\%$ exact zero residuals ($r=0$). \textbf{(B)}~Lightning flash anomaly ($t=54$): the zero-residual share falls to $29.9\%$ and heavier tails elevate entropy by $+1.94$~b/sym to $5.44$~b/sym. \textbf{(C)}~Mean Shannon entropy and compression ratios over 90~frames with and without temporal differencing.}
+  \label{fig:temporal}
+\end{minipage}
+
+\vspace{26pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{docs/diagrams_en/04_canonical_huffman_and_lut.png}
+  \captionof{figure}{Length-limited canonical Huffman coding and 10-bit LUT decoding. \textbf{(A)}~Measured code lengths $L_t(s)$ mapped to signed residual $[-128, 127]$ for a calm frame ($t=30$) and lightning flash ($t=54$) in \texttt{03\_solnedgang\_hav}, together with the difference $\Delta L_{54}(s) = L_{54}(s) - L_{53}(s)$ ($223$~changed symbols, exact Kraft sum $= 1.000000$). \textbf{(B)}~Schematic illustration of canonical code assignment~\eqref{eq:canonical} and direct prefix expansion into a lookup table providing $O(1)$ decoding for $L_s \le 10$ and bitwise fallback for $11 \le L_s \le 15$.}
+  \label{fig:canonical}
+\end{minipage}
+\vspace*{\fill}
+
+\clearpage
+
+\vspace*{\fill}
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.91\textwidth]{docs/diagrams_en/05_anomaly_detection_solnedgang.png}
+  \captionof{figure}{Measured TCP telemetry and anomaly detection on \texttt{03\_solnedgang\_hav} ($90$~frames, $128\times 96$ RGB, $\alpha = 0.35$, $0$~CRC32 errors). Rose bands highlight automatically detected change events. \textbf{(1)}~Total TCP packet size $W_t$ showing a pronounced spike at the lightning strike ($t=54$, $25.4$~KB, $S_{54}=6.76$). \textbf{(2)}~Huffman $\Delta$-table payload with adaptive threshold $\tau_d = 94.0$~B and count of changed symbols $|\Delta S_t|$. \textbf{(3)}~Shannon entropy $H(X_t)$ versus actual mean code length $\bar{L}_t$ (redundancy $+0.032$~b/sym). \textbf{Bottom:} Actual decoded frames for $t=30$, $t=53$, $t=54$ (lightning flash), and the amplified $L_\infty$ pixel-difference map from $t=53$ to $t=54$.}
+  \label{fig:anomaly}
+\end{minipage}
+
+\vspace{20pt}
+
+\noindent\begin{minipage}{\textwidth}
+  \centering
+  \framedfig[0.96\textwidth]{docs/diagrams_en/06_preset_comparison_and_ema.png}
+  \captionof{figure}{Performance comparison, EMA stability analysis, and theoretical optimality. \textbf{(A)}~Total table overhead across 90~frames comparing full 128-byte tables ($11.25$~KB) against Delta-Huffman ($-14.0\%$ to $-83.6\%$). \textbf{(B)}~EMA $\alpha$-sweep ($\alpha \in [0.00, 0.90]$) illustrating the tradeoff between reduced $\Delta$-table size and increased KL-divergence gap $\bar{L} - H(X)$. \textbf{(C)}~Empirical verification of Shannon's source coding theorem~\eqref{eq:shannon_bound} across 360~frames, highlighting the lower floor $\bar{L} \ge 1$~bit/symbol when $H(X) < 1$.}
+  \label{fig:comparison}
+\end{minipage}
+\vspace*{\fill}
+
+\end{document}

@@ -414,13 +414,12 @@ La $N = W \cdot H \cdot C$ være antall bytes per bilde og $\lvert\Sigma\rvert =
 
 ### IEEE teknisk rapport (PDF / LaTeX)
 
-En komplett 10-siders 2-kolonners IEEE-rapport (`IEEEtran`, forfatter: **Gemini, AI made by Google**) som presenterer hele det matematiske grunnlaget, bevis, protokoll og eksperimentelle resultater på alle 6 forhåndsinnstillinger — med samtlige 7 tabeller og 6 figurer samlet etter referansene — ligger i `docs/paper/`:
+En komplett 10-siders 2-kolonners IEEE-rapport på engelsk (`IEEEtran`, forfatter: **Gemini, AI made by Google**) som presenterer hele det matematiske grunnlaget, bevis, protokoll og eksperimentelle resultater på alle 6 forhåndsinnstillinger — med samtlige 7 tabeller og 6 engelske figurer (`docs/diagrams_en/`) samlet etter referansene — ligger direkte i hovedmappen:
 
-- **PDF (klar til lesing):** [docs/paper/dch_ieee_paper.pdf](docs/paper/dch_ieee_paper.pdf)
-- **LaTeX-kildekode:** [docs/paper/dch_ieee_paper.tex](docs/paper/dch_ieee_paper.tex)
+- **PDF (klar til lesing):** [dch_ieee_paper.pdf](dch_ieee_paper.pdf)
+- **LaTeX-kildekode:** [dch_ieee_paper.tex](dch_ieee_paper.tex)
 
-Re-kompilering med Tectonic:
+Re-kompilering med Tectonic (fra hovedmappen):
 ```bash
-cd docs/paper
 tectonic -X compile dch_ieee_paper.tex
 ```
