@@ -97,7 +97,7 @@ flowchart LR
 
 ### 2. Tapsfri temporal differansekoding (modulo 256)
 
-La bilde $t \in \lbrace 0, 1, \dots, T-1 \rbrace$ være en flat byte-vektor av lengde $N = W \cdot H \cdot C$ (standard $128 \times 96 \times 3 = 36\,864$ bytes) over den cykliske gruppen $\mathbb{Z}_{256} = \lbrace 0, 1, \dots, 255 \rbrace$:
+La bilde $t \in \lbrace 0, 1, \dots, T-1 \rbrace$ være en flat byte-vektor av lengde $N = W \cdot H \cdot C$ (standard $128 \times 96 \times 3 = 36\thinspace 864$ bytes) over den cykliske gruppen $\mathbb{Z}_{256} = \lbrace 0, 1, \dots, 255 \rbrace$:
 
 $$
 I_t \in \mathbb{Z}_{256}^{N}
@@ -142,7 +142,7 @@ $$
 Hvis man bygger et helt nytt Huffman-tre utelukkende fra $h_t$, vil små tilfeldige svingninger i sjeldne symboler skape unødvendig «flimring» i kodelengdene fra bilde til bilde. Derfor vedlikeholder `DeltaHuffmanEncoder` et **eksponentielt glattet gjennomsnitt (EMA)** styrt av stabilitetsparameteren $\alpha \in [0, 0{,}95]$ (standard $\alpha = 0{,}35$):
 
 $$
-\tilde{h}_0(s) = h_0(s), \qquad \tilde{h}_t(s) = \alpha\,\tilde{h}_{t-1}(s) + (1 - \alpha)\,h_t(s) \quad (t \ge 1)
+\tilde{h}_0(s) = h_0(s), \qquad \tilde{h}_t(s) = \alpha \tilde{h}_{t-1}(s) + (1 - \alpha) h_t(s) \quad (t \ge 1)
 $$
 
 Heltallsvektene $w_t(s)$ som mates inn i Huffman-trebyggeren beregnes deretter stykkevis:
@@ -150,14 +150,14 @@ Heltallsvektene $w_t(s)$ som mates inn i Huffman-trebyggeren beregnes deretter s
 $$
 w_t(s) =
 \begin{cases}
-\max(1,\ \mathrm{round}(\tilde{h}_t(s))), & \text{hvis } h_t(s) > 0 \\[6pt]
-\mathrm{round}(0{,}25\,\tilde{h}_t(s)), & \text{hvis } h_t(s) = 0 \text{ og } \mathrm{round}(0{,}25\,\tilde{h}_t(s)) \ge 2 \\[6pt]
+\max(1, \mathrm{round}(\tilde{h}_t(s))), & \text{hvis } h_t(s) > 0 \\
+\mathrm{round}(0{,}25 \cdot \tilde{h}_t(s)), & \text{hvis } h_t(s) = 0 \text{ og } \mathrm{round}(0{,}25 \cdot \tilde{h}_t(s)) \ge 2 \\
 0, & \text{ellers}
 \end{cases}
 $$
 
 - **Aktive symboler ($h_t(s) > 0$):** Garanteres $w_t(s) \ge 1$, slik at alle symboler i bildet garantert får en gyldig kode ($L_t(s) \ge 1$).
-- **Nylig brukte inaktive symboler ($h_t(s) = 0$):** Beholder et dempet minne ($0{,}25\,\tilde{h}_t(s)$) så lenge vekten er $\ge 2$, slik at symboler slipper å slettes og legges til annethvert bilde. Det reduserer størrelsen på $\Delta$-tabellen og øker sjansen for `MODE_KEEP_PREV`.
+- **Nylig brukte inaktive symboler ($h_t(s) = 0$):** Beholder et dempet minne ($0{,}25 \cdot \tilde{h}_t(s)$) så lenge vekten er $\ge 2$, slik at symboler slipper å slettes og legges til annethvert bilde. Det reduserer størrelsen på $\Delta$-tabellen og øker sjansen for `MODE_KEEP_PREV`.
 
 ---
 
@@ -166,19 +166,19 @@ $$
 Med empirisk sannsynlighetsfordeling $p_t(s) = h_t(s) / N$ er **Shannon-entropien** (i bit per symbol):
 
 $$
-H(X_t) = -\sum_{\substack{s=0 \\ p_t(s) > 0}}^{255} p_t(s)\,\log_2 p_t(s) \;\in\; [0, 8]
+H(X_t) = -\sum_{s : p_t(s) > 0} p_t(s) \log_2 p_t(s) \in [0, 8]
 $$
 
 Faktisk gjennomsnittlig kodelengde med kodebokens lengder $L_t(s)$ er:
 
 $$
-\bar{L}_t = \frac{1}{N} \sum_{s=0}^{255} h_t(s)\,L_t(s) = \sum_{s=0}^{255} p_t(s)\,L_t(s)
+\bar{L}_t = \frac{1}{N} \sum_{s=0}^{255} h_t(s) L_t(s) = \sum_{s=0}^{255} p_t(s) L_t(s)
 $$
 
 Ved **Shannons kildekodingsteorem** gjelder det for enhver prefiksfri kode at:
 
 $$
-\max(1,\ H(X_t)) \;\le\; \bar{L}_t \;<\; H(X_t) + 1
+\max(1, H(X_t)) \le \bar{L}_t < H(X_t) + 1
 $$
 
 Gulvet $\bar{L}_t \ge 1$ oppstår fordi en symbol-for-symbol Huffman-kode må tildele **minst 1 bit** til hvert aktivt symbol — også når $H(X_t) < 1$ (som tydelig ses i testscenen `dynamisk`, der $H = 0{,}856$ b/sym og $\bar{L} = 1{,}458$ b/sym).
@@ -186,18 +186,18 @@ Gulvet $\bar{L}_t \ge 1$ oppstår fordi en symbol-for-symbol Huffman-kode må ti
 Når kodeboken bygges fra EMA-fordelingen $q_t(s) = w_t(s) / \sum_j w_t(j)$ i stedet for $p_t(s)$, tilsvarer den forventede kodelengden tilnærmet **kryssentropien**:
 
 $$
-\bar{L}_t \;\approx\; H(p_t, q_t) \;=\; H(p_t) + D_{\mathrm{KL}}(p_t \,\Vert\, q_t)
+\bar{L}_t \approx H(p_t, q_t) = H(p_t) + D_{\mathrm{KL}}(p_t \Vert q_t)
 $$
 
 der **Kullback–Leibler-divergensen** er:
 
 $$
-D_{\mathrm{KL}}(p_t \,\Vert\, q_t) = \sum_{p_t(s) > 0} p_t(s)\,\log_2\!\frac{p_t(s)}{q_t(s)} \;\ge\; 0
+D_{\mathrm{KL}}(p_t \Vert q_t) = \sum_{s : p_t(s) > 0} p_t(s) \log_2 \frac{p_t(s)}{q_t(s)} \ge 0
 $$
 
 Dette forklarer matematisk avveiningen i $\alpha$:
 - **Lav $\alpha \to 0$:** $q_t \to p_t \implies D_{\mathrm{KL}} \to 0$ (minimal bildedata-payload), men mer flimring og større $\Delta$-tabell.
-- **Høy $\alpha \to 0{,}9$:** Færre tabellendringer (mindre $\Delta$-payload), men etterslep øker $D_{\mathrm{KL}}(p_t \,\Vert\, q_t)$ ved bevegelse og scener med rask endring.
+- **Høy $\alpha \to 0{,}9$:** Færre tabellendringer (mindre $\Delta$-payload), men etterslep øker $D_{\mathrm{KL}}(p_t \Vert q_t)$ ved bevegelse og scener med rask endring.
 
 ---
 
@@ -208,13 +208,13 @@ Huffman-treet bygges med egenimplementert binær min-heap (`CustomMinHeap`, uten
 For at hver kodelengde skal passe i **4 bit** ($0 \dots 15$, der $0$ betyr inaktivt symbol), begrenses alle aktive kodelengder til $L_{\max} = 15$. Enhver gyldig binær prefiksfri kode må oppfylle **Kraft–McMillan-ulikheten**:
 
 $$
-\sum_{\substack{s=0 \\ L_s > 0}}^{255} 2^{-L_s} \;\le\; 1
+\sum_{s : L_s > 0} 2^{-L_s} \le 1
 $$
 
-For å unngå flyttallsfeil multipliseres ulikheten med $W = 2^{L_{\max}} = 2^{15} = 32\,768$, slik at budsjettet blir et **eksakt heltall** (`build_length_limited_lengths`):
+For å unngå flyttallsfeil multipliseres ulikheten med $W = 2^{L_{\max}} = 2^{15} = 32\thinspace 768$, slik at budsjettet blir et **eksakt heltall** (`build_length_limited_lengths`):
 
 $$
-K = \sum_{\substack{s=0 \\ L_s > 0}}^{255} 2^{15 - L_s} \;\le\; 32\,768
+K = \sum_{s : L_s > 0} 2^{15 - L_s} \le 32\thinspace 768
 $$
 
 Dersom det ubegrensede Huffman-treet har $\max_s L_s > 15$, utføres følgende tre steg:
@@ -223,13 +223,13 @@ Dersom det ubegrensede Huffman-treet har $\max_s L_s > 15$, utføres følgende t
 2. **Steg 1 — Fjern overløp ($K > W$):** Iterer over aktive symboler sortert etter **stigende vekt** (sjeldneste først, med egen stabil `custom_merge_sort`). For hvert symbol med $L_s < 15$, øk $L_s \leftarrow L_s + 1$. Endringen i heltalls-Kraft-sum er eksakt:
 
    $$
-   \Delta K = 2^{15 - (L_s + 1)} - 2^{15 - L_s} = -\,2^{15 - (L_s + 1)}
+   \Delta K = 2^{15 - (L_s + 1)} - 2^{15 - L_s} = -2^{15 - (L_s + 1)}
    $$
 
 3. **Steg 2 — Fyll ledig kapasitet ($K < W$):** Iterer etter **synkende vekt** (hyppigste først). Dersom $L_s > 1$ og $K + 2^{15 - L_s} \le W$, forkort $L_s \leftarrow L_s - 1$:
 
    $$
-   \Delta K = 2^{15 - (L_s - 1)} - 2^{15 - L_s} = +\,2^{15 - L_s}
+   \Delta K = 2^{15 - (L_s - 1)} - 2^{15 - L_s} = +2^{15 - L_s}
    $$
 
 I alle de 360 testbildene nedenfor oppnår algoritmen **eksakt komplett kode** med $\sum 2^{-L_s} = 1{,}000000$. Klienten dobbeltsjekker alltid at $\sum 2^{-L_s} \le 1 + 10^{-9}$ etter hver tabelloppdatering.
@@ -240,22 +240,22 @@ I alle de 360 testbildene nedenfor oppnår algoritmen **eksakt komplett kode** m
 
 I stedet for å serialisere selve trestrukturen, overføres **utelukkende lengdevektoren** $L_t = (L_t(0), \dots, L_t(255))$. Både server og klient rekonstruerer eksakt samme prefiksfrie kodebok deterministisk via kanonisk Huffman (`CanonicalCodebook`):
 
-La $\mathrm{bl\_count}[b] = \lvert \lbrace s \in \lbrace 0,\dots,255 \rbrace : L(s) = b \rbrace \rvert$ for $b \in \lbrace 1, \dots, 15 \rbrace$, med $\mathrm{bl\_count}[0] = 0$. Startkoden for hver bitlengde er:
+La $n_b = \lvert \lbrace s \in \lbrace 0,\dots,255 \rbrace : L(s) = b \rbrace \rvert$ (`bl_count[b]`) for $b \in \lbrace 1, \dots, 15 \rbrace$, med $n_0 = 0$. Startkoden $c_0[b]$ (`first_code[b]`) for hver bitlengde er:
 
 $$
-\mathrm{first\_code}[0] = 0, \qquad \mathrm{first\_code}[b] = (\mathrm{first\_code}[b-1] + \mathrm{bl\_count}[b-1]) \cdot 2
+c_0[0] = 0, \qquad c_0[b] = (c_0[b-1] + n_{b-1}) \cdot 2
 $$
 
-Deretter tildeles symbolene med lengde $b$ i stigende symbolrekkefølge $s = 0, 1, \dots, 255$ påfølgende heltallskoder $\mathrm{first\_code}[b],\; \mathrm{first\_code}[b] + 1,\; \dots$
+Deretter tildeles symbolene med lengde $b$ i stigende symbolrekkefølge $s = 0, 1, \dots, 255$ påfølgende heltallskoder $c_0[b], c_0[b] + 1, \dots$
 
-For rask dekoding i ren Python 3 bygges en direkte oppslagstabell (**LUT**) av størrelse $2^{10} = 1\,024$ (`LUT_BITS = 10`). Hvert symbol med kode $c$ og lengde $l \le 10$ fyller hele prefiksintervallet:
+For rask dekoding i ren Python 3 bygges en direkte oppslagstabell (**LUT**) av størrelse $2^{10} = 1024$ (`LUT_BITS = 10`). Hvert symbol med kode $c$ og lengde $l \le 10$ fyller hele prefiksintervallet:
 
 $$
-k \in [\, c \cdot 2^{10 - l},\; (c + 1) \cdot 2^{10 - l} - 1 \,] \;\implies\; \mathrm{lut\_sym}[k] = s,\quad \mathrm{lut\_len}[k] = l
+k \in [c \cdot 2^{10 - l}, (c + 1) \cdot 2^{10 - l} - 1] \implies \mathrm{lutSym}[k] = s, \quad \mathrm{lutLen}[k] = l
 $$
 
 - **Hurtigsti ($L \le 10$):** Les (`peek`) de neste 10 bittene fra bufferen → ett tabelloppslag i **$O(1)$**, konsumer kun $l$ bit.
-- **Fallback ($11 \le L \le 15$):** Hvis $\mathrm{lut\_len}[\mathrm{peek}] = 0$, leses 1 bit av gangen og sammenlignes mot $\mathrm{first\_code}[b]$ og $\mathrm{ordered\_syms}$ (maksimalt 15 bit-steg).
+- **Fallback ($11 \le L \le 15$):** Hvis `lut_len[peek] == 0`, leses 1 bit av gangen og sammenlignes mot `first_code[b]` og `ordered_syms` (maksimalt 15 bit-steg).
 
 ![Kanonisk Huffman-kodelengder og 10-bits LUT-dekoding](docs/diagrams/04_canonical_huffman_and_lut.png)
 
@@ -266,7 +266,7 @@ $$
 Mellom bilde $t-1$ og bilde $t$ identifiseres mengden av endrede symboler i stigende rekkefølge:
 
 $$
-\Delta S_t = \lbrace\, s \in \lbrace 0, \dots, 255 \rbrace : L_t(s) \neq L_{t-1}(s) \,\rbrace = \lbrace s_1 < s_2 < \dots < s_m \rbrace
+\Delta S_t = \lbrace s \in \lbrace 0, \dots, 255 \rbrace : L_t(s) \neq L_{t-1}(s) \rbrace = \lbrace s_1 < s_2 < \dots < s_m \rbrace
 $$
 
 Hvis $m = |\Delta S_t| > 0$, pakker `encode_delta_lengths` først 8-bit `(m - 1)` og deretter for hvert $k = 1, \dots, m$ to variabel-lengde prefikskoder:
@@ -292,20 +292,20 @@ Hvis $m = |\Delta S_t| > 0$, pakker `encode_delta_lengths` først 8-bit `(m - 1)
 Total lengde på delta-payloaden blir dermed:
 
 $$
-D_t^{\mathrm{delta}} = \left\lceil \frac{1}{8}\left(8 + \sum_{k=1}^{m} (b_{\mathrm{gap}}(g_k) + b_{\mathrm{diff}}(d_k))\right) \right\rceil \;\text{bytes}
+D_t^{\mathrm{delta}} = \left\lceil \frac{1}{8}\left(8 + \sum_{k=1}^{m} (b_{\mathrm{gap}}(g_k) + b_{\mathrm{diff}}(d_k))\right) \right\rceil \quad \text{bytes}
 $$
 
-Til sammenligning tar en full 4-bits tabell (`pack_full_lengths`) alltid eksakt $D^{\mathrm{full}} = \frac{256 \cdot 4}{8} = \mathbf{128\ \text{bytes}}$.
+Til sammenligning tar en full 4-bits tabell (`pack_full_lengths`) alltid eksakt $D^{\mathrm{full}} = \frac{256 \cdot 4}{8} = 128$ **bytes**.
 
 ![Binær DHVF-pakkestruktur og delta-bitstrømformat](docs/diagrams/02_packet_and_delta_bitformat.png)
 
 Hvert bilde sendes over TCP (`127.0.0.1`, `TCP_NODELAY`) som en 4-byte lengdeprefikset `DHVF`-pakke med **28-byte fast Big-Endian header** (`>4sIHHBBIHII`):
 
 $$
-W_t = 28 + D_t + \left\lceil \frac{B_t}{8} \right\rceil \;\text{bytes}
+W_t = 28 + D_t + \left\lceil \frac{B_t}{8} \right\rceil \quad \text{bytes}
 $$
 
-der $B_t = \sum_{s=0}^{255} h_t(s)\,L_t(s)$ er eksakt antall kodede databit.
+der $B_t = \sum_{s=0}^{255} h_t(s) L_t(s)$ er eksakt antall kodede databit.
 
 ---
 
@@ -315,9 +315,9 @@ For hvert bilde $t \ge 1$ sammenligner serveren den **totale bytekostnaden** for
 
 $$
 \begin{aligned}
-C_{\mathrm{keep}}  &= \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s)\,L_{t-1}(s) \right\rceil \qquad (\text{kun gyldig hvis } \forall s:\ h_t(s) > 0 \implies L_{t-1}(s) > 0) \\[4pt]
-C_{\mathrm{delta}} &= D_t^{\mathrm{delta}} + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s)\,L_t^{\mathrm{cand}}(s) \right\rceil \\[4pt]
-C_{\mathrm{full}}  &= 128 + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s)\,L_t^{\mathrm{cand}}(s) \right\rceil
+C_{\mathrm{keep}}  &= \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_{t-1}(s) \right\rceil \qquad (\text{kun gyldig hvis } \forall s: h_t(s) > 0 \implies L_{t-1}(s) > 0) \\
+C_{\mathrm{delta}} &= D_t^{\mathrm{delta}} + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil \\
+C_{\mathrm{full}}  &= 128 + \left\lceil \frac{1}{8}\sum_{s=0}^{255} h_t(s) L_t^{\mathrm{cand}}(s) \right\rceil
 \end{aligned}
 $$
 
@@ -350,7 +350,7 @@ $$
 De adaptive tersklene har et nedre gulv for å unngå falske alarmer på helt statiske sekvenser:
 
 $$
-\tau_d = \max(18{,}0,\ \mu_d + 0{,}95\,\sigma_d), \qquad \tau_c = \max(14{,}0,\ \mu_c + 0{,}95\,\sigma_c)
+\tau_d = \max(18{,}0, \mu_d + 0{,}95 \sigma_d), \qquad \tau_c = \max(14{,}0, \mu_c + 0{,}95 \sigma_c)
 $$
 
 Hvert bilde $t$ flagges som en **endringshendelse (highlight/anomali)** dersom minst én av de fem reglene utløses, og tildeles en additiv **alvorlighetsscore** $S_t$:
@@ -358,21 +358,21 @@ Hvert bilde $t$ flagges som en **endringshendelse (highlight/anomali)** dersom m
 | Regel | Betingelse | Bidrag til $S_t$ | Etikett |
 | :--- | :--- | :---: | :--- |
 | 1. Startbilde | $t = 0$ | $+1{,}5$ | `Starttabell` |
-| 2. Full tabell-reset | $m_t^\star = \text{FULL\_TABLE}$ | $+3{,}0$ | `Full tabell (128B)` |
-| 3. Stor $\Delta$-payload | $D_t \ge \tau_d \;\land\; D_t > 0$ | $+D_t / \max(1, \mu_d)$ | `Stor Δ-payload` |
-| 4. Mange $\Delta$-symboler | $c_t \ge \tau_c \;\land\; c_t > 0$ | $+c_t / \max(1, \mu_c)$ | `Mange Δ-symboler` |
-| 5. Størrelseshopp ($t > 0$) | $\dfrac{W_t}{\max(1, W_{t-1})} \ge 1{,}65 \;\land\; (W_t - W_{t-1}) \ge 1500\text{ B}$ | $+1{,}4 \cdot \dfrac{W_t}{\max(1, W_{t-1})}$ | `Sceneskift / Størrelseshopp` |
+| 2. Full tabell-reset | $m_t^\star = 2$ (`MODE_FULL_TABLE`) | $+3{,}0$ | `Full tabell (128B)` |
+| 3. Stor $\Delta$-payload | $D_t \ge \tau_d \land D_t > 0$ | $+D_t / \max(1, \mu_d)$ | `Stor Δ-payload` |
+| 4. Mange $\Delta$-symboler | $c_t \ge \tau_c \land c_t > 0$ | $+c_t / \max(1, \mu_c)$ | `Mange Δ-symboler` |
+| 5. Størrelseshopp ($t > 0$) | $\dfrac{W_t}{\max(1, W_{t-1})} \ge 1{,}65 \land (W_t - W_{t-1}) \ge 1500\text{ B}$ | $+1{,}4 \cdot \dfrac{W_t}{\max(1, W_{t-1})}$ | `Sceneskift / Størrelseshopp` |
 
 I GUI-ets `Topp:`-rullegardin sorteres hendelsene etter `(delta_bytes, severity, changed_symbols)`.
 
 **Visuelt piksel-endringskart (`frames_diff_to_ppm`):** For hver piksel $p$ beregnes $L_\infty$-normen mot forrige bilde:
 
 $$
-d_p = \lVert I_t(p) - I_{t-1}(p) \rVert_\infty = \max(|R_t(p)-R_{t-1}(p)|,\ |G_t(p)-G_{t-1}(p)|,\ |B_t(p)-B_{t-1}(p)|)
+d_p = \lVert I_t(p) - I_{t-1}(p) \rVert_\infty = \max(\lvert R_t(p)-R_{t-1}(p) \rvert, \lvert G_t(p)-G_{t-1}(p) \rvert, \lvert B_t(p)-B_{t-1}(p) \rvert)
 $$
 
 - Uendrede piksler ($d_p = 0$) dempes til bakgrunn $(\lfloor R/8 \rfloor, \lfloor G/8 \rfloor, \lfloor B/8 \rfloor)$.
-- Endrede piksler ($d_p > 0$) forsterkes til varmefarge $(\min(255,\ 64 + 3\,d_p),\ \min(255,\ 2\,d_p),\ 28)$.
+- Endrede piksler ($d_p > 0$) forsterkes til varmefarge $(\min(255, 64 + 3 d_p), \min(255, 2 d_p), 28)$.
 
 ![Ekte telemetri og anomalideteksjon på 03_solnedgang_hav](docs/diagrams/05_anomaly_detection_solnedgang.png)
 
@@ -380,7 +380,7 @@ $$
 
 ### 10. Eksakte måleresultater og kompleksitet
 
-Målt over lokal TCP (`90` bilder, `128×96` RGB = `3 317 760 B` / `3 240,0 KB` rådata per video, $\alpha = 0{,}35$, full tabell-baseline = $90 \times 128 = 11\,520$ B):
+Målt over lokal TCP (`90` bilder, `128×96` RGB = `3 317 760 B` / `3 240,0 KB` rådata per video, $\alpha = 0{,}35$, full tabell-baseline = $90 \times 128 = 11\thinspace 520$ B):
 
 | Preset | $H(X)$ uten $\Delta_t$ | $H(X)$ med $\Delta_t$ | Snitt $\bar{L}$ | $\bar{L} - H$ | Wire (TCP) | Rate (vs. uten $\Delta_t$) | $\Delta$-tabell (spart) | Modus `K / D / F` | Spikes | Kraft-sum | CRC-feil |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -389,13 +389,13 @@ Målt over lokal TCP (`90` bilder, `128×96` RGB = `3 317 760 B` / `3 240,0 KB` 
 | `natur_solnedgang` | 7,02 b | 3,58 b | 3,61 b | +0,032 b | 1 508 406 B | **2,20×** (1,13×) | 7 165 B (**−37,8 %**) | `0 / 84 / 6` | 11 | 1,0000 | 0 |
 | `dynamisk` *(test)* | 3,51 b | 0,86 b | 1,46 b | +0,601 b | 609 050 B | **5,45×** (2,24×) | 1 895 B (**−83,6 %**) | `2 / 88 / 0` | 14 | 1,0000 | 0 |
 
-*Merk om EMA-avveiningen:* På `natur_solnedgang` faller tabell-overheaden monotont med $\alpha$ — fra `9 111 B` ($\alpha = 0{,}00$) til `7 165 B` ($\alpha = 0{,}35$) og `3 746 B` ($\alpha = 0{,}90$, **−67,5 %** vs. full tabell) — mens kode-redundansen $\bar{L} - H(X)$ øker fra `+0,017` til `+0,032` og `+0,248` b/sym på grunn av $D_{\mathrm{KL}}(p_t \,\Vert\, q_t)$. Uten glatting ($\alpha = 0{,}00$) gir DCH `1 503 889 B` totalt på `natur_solnedgang`, lavere enn full enkeltbilde-Huffman (`1 506 298 B`).
+*Merk om EMA-avveiningen:* På `natur_solnedgang` faller tabell-overheaden monotont med $\alpha$ — fra `9 111 B` ($\alpha = 0{,}00$) til `7 165 B` ($\alpha = 0{,}35$) og `3 746 B` ($\alpha = 0{,}90$, **−67,5 %** vs. full tabell) — mens kode-redundansen $\bar{L} - H(X)$ øker fra `+0,017` til `+0,032` og `+0,248` b/sym på grunn av $D_{\mathrm{KL}}(p_t \Vert q_t)$. Uten glatting ($\alpha = 0{,}00$) gir DCH `1 503 889 B` totalt på `natur_solnedgang`, lavere enn full enkeltbilde-Huffman (`1 506 298 B`).
 
 ![Ytelsessammenligning, EMA-stabilitet og Shannon-grense](docs/diagrams/06_preset_comparison_and_ema.png)
 
 #### Tids- og plasskompleksitet per bilde
 
-La $N = W \cdot H \cdot C$ være antall bytes per bilde og $|\Sigma| = 256$ alfabetstørrelsen ($L_{\max} = 15$, $2^{\mathrm{LUT\_BITS}} = 1\,024$):
+La $N = W \cdot H \cdot C$ være antall bytes per bilde og $\lvert\Sigma\rvert = 256$ alfabetstørrelsen ($L_{\max} = 15$, `LUT_BITS = 10`, $2^{10} = 1024$):
 
 | Steg | Tidskompleksitet | Merknad |
 | :--- | :---: | :--- |
